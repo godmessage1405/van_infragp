@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trusted Bank Emails | Merchant Admin</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1329; color: #e2e8f0; margin: 0; padding: 24px 16px; }
+    .box { max-width: 720px; margin: 0 auto; background: #111d3d; border: 1px solid #1e293b; border-radius: 18px; padding: 24px; }
+    h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+    p { color: #94a3b8; font-size: 14px; line-height: 1.55; }
+    a { color: #38bdf8; }
+    .row { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+    input { flex: 1; min-width: 220px; background: #070d1e; border: 1px solid #334155; color: #fff; border-radius: 10px; padding: 12px; font-size: 15px; }
+    button { background: #fe932c; color: #fff; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 700; cursor: pointer; }
+    button.del { background: #7f1d1d; padding: 8px 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+    td, th { text-align: left; padding: 10px 8px; border-bottom: 1px solid #1e293b; }
+    th { color: #94a3b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+    .warn { background: #422006; border: 1px solid #a16207; color: #fde68a; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; }
+    .ok { color: #34d399; } .bad { color: #f87171; }
+    code { background: #070d1e; padding: 2px 6px; border-radius: 6px; }
+    .msg { min-height: 1.2em; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <p><a href="/">&larr; Back to dashboard</a></p>
+    <h1>Trusted bank-alert email senders</h1>
+    <p>UTR payment links are verified <b>only</b> against credit-alert emails in the connected Gmail inbox that come from these exact addresses
+      (for example <code>alerts@hdfcbank.net</code>). Mail from any other sender &mdash; even if it says &ldquo;&#8377;3000 credited&rdquo; with a matching UTR &mdash; is ignored.
+      Gmail must also confirm the sender (DKIM/DMARC pass) unless <code>UTR_REQUIRE_EMAIL_AUTH=false</code> is set on the server.</p>
+    <div class="warn" id="emptyWarn" style="display:none">No trusted senders yet &mdash; UTR claims cannot be verified until you add your bank&rsquo;s alert address.</div>
+    <div class="row">
+      <input id="email" type="email" placeholder="alerts@yourbank.com" autocomplete="off">
+      <input id="label" type="text" placeholder="Label (optional), e.g. HDFC alerts" style="max-width:240px">
+      <button id="addBtn" type="button">Add sender</button>
+    </div>
+    <p class="msg" id="msg"></p>
+    <table>
+      <thead><tr><th>Email</th><th>Label</th><th>Added</th><th></th></tr></thead>
+      <tbody id="list"><tr><td colspan="4">Loading&hellip;</td></tr></tbody>
+    </table>
+    <p style="margin-top:18px">Email authentication required: <b id="authReq">&hellip;</b></p>
+
+    <h1 style="margin-top:28px;font-size:18px">Recent UTR claims</h1>
+    <table>
+      <thead><tr><th>When</th><th>Order</th><th>UTR</th><th>Status</th><th>Amount</th></tr></thead>
+      <tbody id="claims"><tr><td colspan="5">Loading&hellip;</td></tr></tbody>
+    </table>
+  </div>
+  <script>
+    const API = '/api/v1/admin/trusted-senders';
+    const $ = (id) => document.getElementById(id);
+    const td = (text) => { const c = document.createElement('td'); c.textContent = text == null ? '' : String(text); return c; };
+    function setMsg(text, ok) { const m = $('msg'); m.textContent = text || ''; m.className = 'msg ' + (ok ? 'ok' : 'bad'); }
+
+    function render(data) {
+      const tbody = $('list');
+      tbody.innerHTML = '';
+      (data.senders || []).forEach((s) => {
+        const tr = document.createElement('tr');
+        tr.append(td(s.email), td(s.label || ''), td((s.createdAt || '').slice(0, 10)));
+        const c = document.createElement('td');
+        const b = document.createElement('button'); b.className = 'del'; b.textContent = 'Remove';
+        b.onclick = () => remove(s.id, s.email);
+        c.appendChild(b); tr.appendChild(c); tbody.appendChild(tr);
+      });
+      if (!(data.senders || []).length) { const tr = document.createElement('tr'); const c = td('No senders yet.'); c.colSpan = 4; tr.appendChild(c); tbody.appendChild(tr); }
+      $('emptyWarn').style.display = (data.senders || []).length ? 'none' : 'block';
+      $('authReq').textContent = data.requireEmailAuth ? 'Yes (recommended)' : 'No';
+    }
+
+    async function load() {
+      const r = await fetch(API, { credentials: 'same-origin' });
+      if (r.status === 401) { location.href = '/login'; return; }
+      render(await r.json());
+      const c = await fetch('/api/v1/admin/utr-claims', { credentials: 'same-origin' });
+      if (c.ok) {
+        const { claims } = await c.json();
+        const tb = $('claims'); tb.innerHTML = '';
+        (claims || []).forEach((x) => {
+          const tr = document.createElement('tr');
+          tr.append(td((x.created_at || '').replace('T', ' ').slice(0, 16)), td(x.order_id), td('••••' + String(x.utr).slice(-4)),
+            td(x.status + (x.reason ? ' · ' + x.reason : '')), td(x.matched_amount_paise ? '₹' + (x.matched_amount_paise / 100).toFixed(2) : ''));
+          tb.appendChild(tr);
+        });
+        if (!(claims || []).length) { const tr = document.createElement('tr'); const c2 = td('No claims yet.'); c2.colSpan = 5; tr.appendChild(c2); tb.appendChild(tr); }
+      }
+    }
+
+    async function add() {
+      const email = $('email').value.trim();
+      if (!email) return;
+      const r = await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, label: $('label').value.trim() }) });
+      const j = await r.json();
+      if (!r.ok) { setMsg(j.message || j.error || 'Could not add', false); return; }
+      $('email').value = ''; $('label').value = '';
+      setMsg('Saved.', true); render(j);
+    }
+
+    async function remove(id, email) {
+      if (!confirm('Remove ' + email + '? UTRs will no longer be verified from this sender.')) return;
+      const r = await fetch(API + '/' + encodeURIComponent(id), { method: 'DELETE', credentials: 'same-origin' });
+      const j = await r.json();
+      setMsg(r.ok ? 'Removed.' : (j.message || 'Could not remove'), r.ok); render(j);
+    }
+
+    $('addBtn').onclick = add;
+    $('email').addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+    load().catch(() => setMsg('Could not load settings.', false));
+  </script>
+</body>
+</html>

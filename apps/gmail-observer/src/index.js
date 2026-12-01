@@ -2,6 +2,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GmailObserverServer } from './server.js';
 import { GmailPoller } from './gmail-poller.js';
+import fs from 'node:fs';
+
+// Load the root .env (JWT_SECRET etc.) like the other services, so the internal
+// service token used by /api/internal/utr-lookup matches payment-api's.
+if (typeof process.loadEnvFile === 'function') {
+  try {
+    const rootEnv = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.env');
+    if (fs.existsSync(rootEnv) && !process.env.JWT_SECRET && !process.env.INTERNAL_SERVICE_TOKEN) process.loadEnvFile(rootEnv);
+  } catch {}
+}
 
 export function startGmailObserver(port = null, options = {}) {
   const finalPort = port || Number(process.env.GMAIL_OBSERVER_PORT || 6003);

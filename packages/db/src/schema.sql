@@ -229,3 +229,33 @@ CREATE INDEX IF NOT EXISTS idx_devices_fingerprint ON devices (fingerprint_hash)
 CREATE INDEX IF NOT EXISTS idx_devices_token ON devices (device_token);
 CREATE INDEX IF NOT EXISTS idx_payment_sessions_device ON payment_sessions (device_id);
 
+
+-- UTR Payment Links (mirrors sqlite-schema.sql; SQLite is the active runtime store)
+CREATE TABLE IF NOT EXISTS trusted_email_senders (
+    id TEXT PRIMARY KEY,
+    merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    label TEXT,
+    created_by TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(merchant_id, email)
+);
+
+CREATE TABLE IF NOT EXISTS utr_claims (
+    id TEXT PRIMARY KEY,
+    merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+    payment_session_id TEXT NOT NULL REFERENCES payment_sessions(id) ON DELETE CASCADE,
+    utr TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    reason TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ NOT NULL,
+    matched_amount_paise BIGINT,
+    matched_email_from TEXT,
+    matched_email_id TEXT,
+    client_ip TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_utr_claims_one_time_use ON utr_claims (utr) WHERE status IN ('PENDING', 'VERIFIED');

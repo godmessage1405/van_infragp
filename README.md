@@ -530,3 +530,14 @@ Distributed under commercial and sovereign licensing for independent merchant de
 ⭐ **Star this repository if you believe in open, zero-fee payment infrastructure!**
 
 </div>
+
+
+---
+
+## 🔗 UTR Payment Links (manual UPI + UTR verification)
+
+Signed `POST /api/v1/paylinks` creates a payment link for one order; customers open `/paylink/:id`
+(QR up to ₹2000, **Copy & Pay** above), pay manually, submit the 12-digit UTR, and the gateway verifies it
+**only** against Gmail credit alerts from the merchant's **trusted sender allowlist** (Merchant Admin →
+*UTR Links & Trusted Bank Emails*), with DKIM/DMARC checks and one-time UTR use. Full or partial results are
+pushed to the merchant webhook (`SUCCESS` / `PARTIAL`). Details: [docs/UTR-PAYMENT-LINKS.md](docs/UTR-PAYMENT-LINKS.md).

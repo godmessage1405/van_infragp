@@ -29,7 +29,9 @@ import {
   ObservationRepository,
   SupportTicketRepository,
   AuditLogRepository,
-  DeviceRepository
+  DeviceRepository,
+  TrustedSenderRepository,
+  UtrClaimRepository
 } from '@youpi/db';
 import {
   QueueEngine,
@@ -46,6 +48,8 @@ import { registerPollerRoutes } from './routes/pollers.routes.js';
 import { registerAdminRoutes } from './routes/admin.routes.js';
 import { registerCustomerRoutes } from './routes/customer.routes.js';
 import { registerDeviceRoutes } from './routes/device.routes.js';
+import { registerPaylinkRoutes } from './routes/paylink.routes.js';
+import { UtrPaylinkService } from './services/utr-paylink.service.js';
 import { getWhatsAppBerryService, WhatsAppBerryService } from './services/whatsapp-berry.service.js';
 
 export function createPaymentApp(customDb = null, options = {}) {
@@ -69,6 +73,8 @@ export function createPaymentApp(customDb = null, options = {}) {
   const ticketRepo = new SupportTicketRepository(db);
   const auditRepo = new AuditLogRepository(db);
   const deviceRepo = new DeviceRepository(db);
+  const trustedSenderRepo = new TrustedSenderRepository(db);
+  const utrClaimRepo = new UtrClaimRepository(db);
 
   const eventEmitter = new EventEmitter();
 
@@ -426,8 +432,40 @@ export function createPaymentApp(customDb = null, options = {}) {
     eventEmitter
   });
 
+  // UTR Payment Links (manual UPI + UTR submit, verified only against trusted-sender Gmail alerts)
+  const paylinkService = new UtrPaylinkService({
+    db,
+    sessionRepo,
+    merchantRepo,
+    accountRepo,
+    auditRepo,
+    trustedSenderRepo,
+    utrClaimRepo,
+    webhookEngine,
+    server,
+    gmailLookup: options.gmailLookup,
+    config: options.paylinkConfig
+  });
+  // Optional one-time bootstrap: UTR_TRUSTED_SENDERS="alerts@bank1.com,alerts@bank2.com" seeds the
+  // default merchant's allowlist ONLY when it is empty. Afterwards manage it in Merchant Admin.
+  if (process.env.UTR_TRUSTED_SENDERS && defaultMerchant?.id) {
+    try {
+      if (trustedSenderRepo.list(defaultMerchant.id).length === 0) {
+        for (const e of process.env.UTR_TRUSTED_SENDERS.split(/[,;\s]+/).filter(Boolean)) {
+          try { trustedSenderRepo.add(defaultMerchant.id, e, { createdBy: 'env:UTR_TRUSTED_SENDERS' }); } catch {}
+        }
+      }
+    } catch {}
+  }
+  if (options.startPaylinkDaemon !== false) {
+    paylinkService.start(Number(process.env.PAYLINK_DAEMON_INTERVAL_MS || 4000));
+  }
+
   const context = {
     db,
+    trustedSenderRepo,
+    utrClaimRepo,
+    paylinkService,
     merchantRepo,
     accountRepo,
     customerRepo,
@@ -455,10 +493,12 @@ export function createPaymentApp(customDb = null, options = {}) {
   registerAdminRoutes(server, context);
   registerCustomerRoutes(server, context);
   registerDeviceRoutes(server, context);
+  registerPaylinkRoutes(server, context);
 
   function destroy() {
     clearInterval(queueSyncDaemon);
     clearInterval(aggressivePollerDaemon);
+    paylinkService.stop();
     for (const timer of activeSweepTimers) {
       clearInterval(timer);
     }
@@ -477,9 +517,9 @@ export function createPaymentApp(customDb = null, options = {}) {
   };
 }
 
-export function startServer(port = null, customDb = null) {
+export function startServer(port = null, customDb = null, appOptions = {}) {
   const finalPort = port || Number(process.env.PAYMENT_API_PORT || 6100);
-  const app = createPaymentApp(customDb);
+  const app = createPaymentApp(customDb, appOptions);
 
   return new Promise(resolve => {
     const instance = app.rawServer.listen(finalPort, () => {

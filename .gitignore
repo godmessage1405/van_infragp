@@ -52,3 +52,15 @@ Thumbs.db
 !packages/**
 !docs/**
 !assets/**
+
+# Private keys / binaries (never commit)
+*.key
+*.key.pub
+*.pem
+*.apk
+*.exe
+data/
+*adminsdk*.json
+*.pub
+.gradle/
+**/build/

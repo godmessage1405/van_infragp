@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { GmailPoller } from './gmail-poller.js';
 import { GmailBrowserAutomator } from './browser-automator.js';
+import { verifyInternalServiceToken } from '@youpi/common';
 
 export class GmailObserverServer {
   /**
@@ -48,6 +49,31 @@ export class GmailObserverServer {
           lastPollAt: this.poller.lastPollAt,
           observedCount: this.poller.observedCount
         }));
+        return;
+      }
+
+      // POST /api/internal/utr-lookup (payment-api only; internal token required)
+      // Reads the merchant inbox via the Gmail API for a submitted UTR. Never exposed to browsers.
+      if (pathname === '/api/internal/utr-lookup' && method === 'POST') {
+        const token = req.headers['x-internal-token'];
+        if (!verifyInternalServiceToken(String(token || ''), 'gmail-utr-lookup')) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'UNAUTHORIZED' }));
+          return;
+        }
+        let body = '';
+        req.on('data', c => { body += c; if (body.length > 64 * 1024) req.destroy(); });
+        req.on('end', async () => {
+          try {
+            const q = JSON.parse(body || '{}');
+            const result = await this.poller.searchByUtr({ utr: q.utr, senders: q.senders, newerThanDays: q.newerThanDays });
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(result));
+          } catch (err) {
+            res.writeHead(502, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'LOOKUP_FAILED', message: String(err.message || err).slice(0, 200) }));
+          }
+        });
         return;
       }
 

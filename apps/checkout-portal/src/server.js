@@ -42,6 +42,7 @@ export class CheckoutServer {
     this.apiBaseUrl = options.apiBaseUrl || process.env.BASE_PAYMENT_API_URL || 'http://localhost:6100';
     this.htmlTemplatePath = path.join(__dirname, 'views', 'checkout.html');
     this.directPayTemplatePath = path.join(__dirname, 'views', 'direct-pay.html');
+    this.paylinkTemplatePath = path.join(__dirname, 'views', 'paylink.html');
     this.sdkScriptPath = path.join(__dirname, 'sdk', 'youpi-checkout.js');
     this.template = fs.readFileSync(this.htmlTemplatePath, 'utf8');
   }
@@ -101,6 +102,32 @@ export class CheckoutServer {
     } catch {
       return null;
     }
+  }
+
+  async fetchPaylinkState(linkId) {
+    try {
+      const internalPort = process.env.PAYMENT_API_PORT || 6100;
+      const res = await fetch(`http://127.0.0.1:${internalPort}/api/v1/paylinks/${encodeURIComponent(linkId)}`, {
+        headers: { 'X-Internal-Render': 'true' }
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  /** UTR payment link page (QR <= threshold, Copy & Pay above it, UTR submit, processing, partial). */
+  renderPaylinkHtml(linkId, state) {
+    const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let html = fs.readFileSync(this.paylinkTemplatePath, 'utf8');
+    const appName = process.env.GATEWAY_TITLE || 'Infravan PG';
+    html = html.replaceAll('{{APP_NAME}}', esc(appName));
+    html = html.replaceAll('{{AMOUNT_TEXT}}', esc(state?.amount ? `Rs ${state.amount}` : ''));
+    html = html.replaceAll('{{LINK_ID_JSON}}', safeJson(String(linkId)));
+    html = html.replaceAll('{{INITIAL_STATE_JSON}}', safeJson(state || {}));
+    return html;
   }
 
   renderHtml(paymentId, state) {
@@ -197,6 +224,15 @@ export class CheckoutServer {
         return;
       }
 
+      // Hardening: the public checkout domain never needs merchant-admin APIs (they include Gmail OAuth
+      // credentials and settings). Admin UI goes through merchant-admin (pg-admin), which authenticates.
+      // Set CHECKOUT_PROXY_ALLOW_ADMIN=true to restore the old pass-through behaviour.
+      if (pathname.startsWith('/api/v1/admin/') && String(process.env.CHECKOUT_PROXY_ALLOW_ADMIN || '').toLowerCase() !== 'true') {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Not found' }));
+        return;
+      }
+
       // Transparent API Proxy: /api/* -> Payment Core REST API
       if (pathname.startsWith('/api/')) {
         const targetPort = Number(process.env.PAYMENT_API_PORT || 6100);
@@ -282,6 +318,39 @@ export class CheckoutServer {
           'Access-Control-Allow-Origin': '*'
         });
         res.end(svg);
+        return;
+      }
+
+      // UTR Payment Link QR: GET /paylink/:id/qr.svg (only for QR-mode amounts)
+      const paylinkQrMatch = pathname.match(/^\/paylink\/([^/]+)\/qr\.svg$/);
+      if (paylinkQrMatch) {
+        const state = await this.fetchPaylinkState(paylinkQrMatch[1]);
+        if (!state || state.mode !== 'QR' || !state.upiUri) {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('QR not available');
+          return;
+        }
+        const svg = generateQrSvg(state.upiUri, 232);
+        res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
+        res.end(svg);
+        return;
+      }
+
+      // UTR Payment Link page: GET /paylink/:id
+      const paylinkMatch = pathname.match(/^\/paylink\/([^/]+)$/);
+      if (paylinkMatch) {
+        const state = await this.fetchPaylinkState(paylinkMatch[1]);
+        if (!state) {
+          res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(this.renderNotFoundHtml(paylinkMatch[1].replace(/[^a-zA-Z0-9-]/g, '')));
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          'Referrer-Policy': 'no-referrer'
+        });
+        res.end(this.renderPaylinkHtml(paylinkMatch[1], state));
         return;
       }
 

@@ -433,6 +433,20 @@ export class AdminServer {
         return;
       }
 
+      // Trusted bank-alert senders for UTR payment links: GET /trusted-senders (Protected)
+      if (pathname === '/trusted-senders') {
+        const session = getSessionFromRequest(req);
+        if (!session) {
+          res.writeHead(302, { 'Location': '/login' });
+          res.end();
+          return;
+        }
+        const html = fs.readFileSync(path.join(__dirname, 'views', 'trusted-senders.html'), 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(html);
+        return;
+      }
+
       // Dashboard View: GET / or GET /admin (Protected)
       if (pathname === '/' || pathname === '/admin') {
         const session = getSessionFromRequest(req);

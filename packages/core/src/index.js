@@ -11,3 +11,4 @@ export * from './qr.js';
 export * from './verification-pipeline.js';
 export * from './device-security.js';
 
+export * from './utr-verification.js';

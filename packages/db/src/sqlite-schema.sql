@@ -233,3 +233,39 @@ CREATE INDEX IF NOT EXISTS idx_devices_token ON devices (device_token);
 CREATE INDEX IF NOT EXISTS idx_payment_sessions_device ON payment_sessions (device_id);
 
 
+
+-- 12. UTR Payment Links: trusted bank-alert email senders (per merchant allowlist)
+-- Only Gmail credit alerts whose From address is in this list may verify a UTR claim.
+CREATE TABLE IF NOT EXISTS trusted_email_senders (
+    id TEXT PRIMARY KEY,
+    merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    label TEXT,
+    created_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(merchant_id, email)
+);
+
+-- 13. UTR Payment Links: customer-submitted UTR claims
+-- A UTR can be PENDING or VERIFIED at most once across the whole gateway (one-time use).
+CREATE TABLE IF NOT EXISTS utr_claims (
+    id TEXT PRIMARY KEY,
+    merchant_id TEXT NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+    payment_session_id TEXT NOT NULL REFERENCES payment_sessions(id) ON DELETE CASCADE,
+    utr TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    reason TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TEXT,
+    expires_at TEXT NOT NULL,
+    matched_amount_paise INTEGER,
+    matched_email_from TEXT,
+    matched_email_id TEXT,
+    client_ip TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_utr_claims_one_time_use ON utr_claims (utr) WHERE status IN ('PENDING', 'VERIFIED');
+CREATE INDEX IF NOT EXISTS idx_utr_claims_session ON utr_claims (payment_session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_utr_claims_due ON utr_claims (status, next_attempt_at);

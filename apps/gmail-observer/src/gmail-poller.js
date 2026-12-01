@@ -190,6 +190,72 @@ export class GmailPoller {
     }
   }
 
+  /**
+   * UTR lookup for UTR Payment Links (called only by payment-api over the internal channel).
+   * Searches the connected inbox through the Gmail API for messages containing the UTR,
+   * restricted to the given sender addresses, and returns raw headers needed for the
+   * trusted-sender + DKIM/DMARC checks done by payment-api. Never trusts pushed input.
+   * @param {{ utr: string, senders?: string[], newerThanDays?: number }} q
+   * @returns {Promise<{ configured: boolean, emails: Array<{ id: string, from: string, subject: string, body: string, date: string, authResults: string[] }> }>}
+   */
+  async searchByUtr({ utr, senders = [], newerThanDays = 3 }) {
+    if (!/^\d{12}$/.test(String(utr || ''))) return { configured: true, emails: [] };
+    const accessToken = await this.getAccessToken();
+    if (!accessToken) return { configured: false, emails: [] };
+
+    const days = Math.min(Math.max(Math.round(Number(newerThanDays) || 3), 1), 30);
+    const cleanSenders = (Array.isArray(senders) ? senders : [])
+      .map(s => String(s).trim().toLowerCase())
+      .filter(s => /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(s))
+      .slice(0, 25);
+    const fromClause = cleanSenders.length ? ` from:(${cleanSenders.join(' OR ')})` : '';
+
+    const listIds = async (q, max) => {
+      const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${max}&q=${encodeURIComponent(q)}`, {
+        headers: { 'Authorization': `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!r.ok) {
+        if (r.status === 401) this.cachedAccessToken = null;
+        throw new Error(`GMAIL_LIST_${r.status}`);
+      }
+      const data = await r.json();
+      return (data.messages || []).map(m => m.id);
+    };
+
+    let ids = await listIds(`"${utr}" newer_than:${days}d${fromClause}`, 10);
+    if (ids.length === 0 && cleanSenders.length) {
+      // Some banks format the reference so Gmail tokenises it differently: scan recent trusted mail.
+      ids = await listIds(`newer_than:${days}d${fromClause}`, 50);
+    }
+
+    const emails = [];
+    for (const id of ids) {
+      try {
+        const msgRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, {
+          headers: { 'Authorization': `Bearer ${accessToken}` },
+          signal: AbortSignal.timeout(8000)
+        });
+        if (!msgRes.ok) continue;
+        const msg = await msgRes.json();
+        const headers = msg.payload?.headers || [];
+        const h = (name) => headers.find(x => x.name.toLowerCase() === name)?.value || '';
+        const body = extractBodyFromGmailPayload(msg.payload) || msg.snippet || '';
+        const subject = h('subject');
+        if (!`${subject}\n${body}`.includes(String(utr))) continue;
+        emails.push({
+          id,
+          from: h('from'),
+          subject,
+          body: body.slice(0, 20000),
+          date: new Date(Number(msg.internalDate || Date.now())).toISOString(),
+          authResults: headers.filter(x => x.name.toLowerCase() === 'authentication-results').map(x => x.value)
+        });
+      } catch {}
+    }
+    return { configured: true, emails };
+  }
+
   start() {
     if (this.isRunning) return;
     this.isRunning = true;

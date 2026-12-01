@@ -314,3 +314,14 @@ func youpiWebhookHandler(w http.ResponseWriter, r *http.Request) {
 | **Merchant Admin** | `6001` | Dashboard for slots, receiving VPAs, observers |
 | **SMS Observer** | `6002` | Android SMS banking webhook ingester |
 | **Gmail Observer** | `6003` | Push notification / Gmail observation ingester |
+
+
+---
+
+## 7. UTR Payment Links (server-to-server)
+
+For apps whose users pay manually by UPI and submit a UTR (no SDK modal): create a link with
+`POST /api/v1/paylinks` signed `X-Signature: sha256=HMAC(webhookSecret, "${X-Timestamp}.${rawBody}")` + `X-Merchant-Id`,
+redirect the user to the returned `paymentUrl`, and fulfil only from the signed webhook (`SUCCESS` or `PARTIAL`;
+for payment links `amountPaise` is the amount **received**, see `remainingPaise`). Verification uses only
+trusted-sender Gmail alerts. Reference: `docs/UTR-PAYMENT-LINKS.md`.

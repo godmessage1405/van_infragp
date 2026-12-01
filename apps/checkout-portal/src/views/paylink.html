@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1329">
+  <title>Pay {{AMOUNT_TEXT}} | {{APP_NAME}}</title>
+  <link rel="icon" href="/icons/infravan-icon.svg">
+  <style>
+    :root { --primary: #fe932c; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --ok: #059669; --bad: #dc2626; --bg: #f1f5f9; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; -webkit-tap-highlight-color: transparent; }
+    .top { background: #0b1329; color: #fff; padding: max(14px, env(safe-area-inset-top)) 18px 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; background: #fff1; }
+    .brand b { font-size: 15px; display: block; }
+    .brand small { font-size: 11px; color: #94a3b8; display: flex; align-items: center; gap: 4px; }
+    .wrap { max-width: 460px; margin: -48px auto 0; padding: 0 14px 40px; }
+    .card { background: #fff; border-radius: 22px; padding: 20px 18px; box-shadow: 0 10px 30px -12px rgba(15, 23, 42, .25); margin-bottom: 12px; }
+    .label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; margin: 0; }
+    .payee { font-size: 15px; font-weight: 700; margin: 4px 0 0; }
+    .sub { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; }
+    .amount { font-size: 40px; font-weight: 900; letter-spacing: -.02em; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+    .qr-box { display: flex; flex-direction: column; align-items: center; padding: 6px 0 2px; }
+    .qr-box img { width: 232px; height: 232px; border-radius: 16px; border: 1px solid var(--line); padding: 8px; background: #fff; }
+    .hint { font-size: 13px; color: var(--muted); text-align: center; margin: 10px 0 0; }
+    .vpa-box { border: 2px dashed #cbd5e1; border-radius: 16px; padding: 14px; text-align: center; margin-top: 4px; }
+    .vpa { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 800; word-break: break-all; margin: 6px 0 0; }
+    .btn { appearance: none; border: 0; width: 100%; height: 54px; border-radius: 16px; font-size: 16.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 8px 20px -8px var(--primary); }
+    .btn-dark { background: #0b1329; color: #fff; }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-ghost { background: #fff; color: var(--ink); border: 1.5px solid var(--line); }
+    .btn-sm { height: 48px; width: auto; padding: 0 16px; font-size: 15px; border-radius: 14px; }
+    .mt { margin-top: 12px; }
+    .warn-red { color: var(--bad); font-weight: 900; font-size: 16px; text-align: center; line-height: 1.35; margin: 16px 4px 14px; }
+    .steps { margin: 12px 0 0; padding-left: 20px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .utr-row { display: flex; gap: 8px; margin-top: 8px; }
+    .utr-row input { flex: 1; min-width: 0; height: 54px; border-radius: 14px; border: 2px solid var(--line); padding: 0 14px; font-size: 21px; font-weight: 800; letter-spacing: .12em; font-variant-numeric: tabular-nums; outline: none; }
+    .utr-row input:focus { border-color: var(--primary); }
+    .err { color: var(--bad); font-size: 13px; font-weight: 600; margin: 8px 2px 0; min-height: 1em; }
+    .center { text-align: center; }
+    .spinner { width: 72px; height: 72px; border-radius: 50%; border: 7px solid #fde7d1; border-top-color: var(--primary); animation: spin 1s linear infinite; margin: 10px auto 18px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .mark { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin: 6px auto 14px; color: #fff; }
+    .mark.ok { background: linear-gradient(135deg, #34d399, #059669); box-shadow: 0 12px 28px -10px #059669; }
+    .mark.part { background: linear-gradient(135deg, #fbbf24, #f59e0b); box-shadow: 0 12px 28px -10px #f59e0b; }
+    .mark.bad { background: linear-gradient(135deg, #f87171, #dc2626); }
+    .mark svg { width: 44px; height: 44px; }
+    h1 { font-size: 21px; margin: 0 0 6px; }
+    .kv { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .kv:first-of-type { border-top: 0; }
+    .kv b { font-size: 18px; font-variant-numeric: tabular-nums; }
+    .paid-line { display: flex; align-items: center; gap: 8px; }
+    .tick { width: 24px; height: 24px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; flex: none; }
+    .tick svg { width: 15px; height: 15px; }
+    .remain b { color: var(--bad); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .hidden { display: none !important; }
+    .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #0f172a; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; }
+    .toast.show { opacity: 1; }
+    .foot { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">
+      <img src="/icons/infravan-icon.svg" alt="">
+      <div>
+        <b id="merchantName">{{APP_NAME}}</b>
+        <small>&#128274; Secure UPI payment</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- ============ PAY VIEW ============ -->
+    <section id="viewPay" class="hidden">
+      <div class="card">
+        <p class="label">Amount to pay</p>
+        <p class="amount" id="amountText">&#8377;0.00</p>
+        <p class="sub" id="orderText"></p>
+      </div>
+
+      <div class="card" id="qrCard">
+        <div class="qr-box">
+          <img id="qrImg" alt="UPI QR code">
+          <p class="hint">Scan this QR with any UPI app (GPay, PhonePe, Paytm, BHIM)</p>
+        </div>
+        <a id="qrAppBtn" class="btn btn-ghost mt" href="#">Pay with UPI app on this phone</a>
+        <p class="hint">UPI ID: <b id="qrVpa"></b></p>
+      </div>
+
+      <div class="card hidden" id="copyCard">
+        <p class="label">Pay exactly</p>
+        <p class="amount" id="copyAmount" style="font-size:34px"><b>&#8377;0.00</b></p>
+        <div class="vpa-box mt">
+          <p class="label">To this UPI ID</p>
+          <p class="vpa" id="copyVpa"></p>
+          <p class="sub" id="copyPayee"></p>
+        </div>
+        <button id="copyPayBtn" class="btn btn-primary mt" type="button">&#128203; Copy &amp; Pay</button>
+        <ol class="steps">
+          <li>Tap <b>Copy &amp; Pay</b> &mdash; the UPI ID is copied and your UPI app opens.</li>
+          <li>Choose <b>Pay to UPI ID</b>, paste the UPI ID and enter <b id="stepAmount"></b>.</li>
+          <li>After paying, copy the 12-digit <b>UTR / UPI Ref. No.</b> and come back here.</li>
+        </ol>
+      </div>
+
+      <p class="warn-red">Copy UTR after Payment to Scan your Payment</p>
+
+      <div class="card" id="utrCard">
+        <button id="showUtrBtn" class="btn btn-dark hidden" type="button">Paid ? Submit UTR</button>
+        <p id="utrWaitHint" class="muted center" style="margin:0">After paying, come back to this page to submit your UTR.</p>
+        <form id="utrForm" class="hidden" autocomplete="off">
+          <p class="label">UTR / UPI Ref. No. (12 digits)</p>
+          <div class="utr-row">
+            <input id="utrInput" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="123456789012" aria-label="UTR number">
+            <button id="pasteBtn" class="btn btn-ghost btn-sm" type="button">Paste</button>
+          </div>
+          <p class="err" id="utrErr"></p>
+          <button id="submitUtrBtn" class="btn btn-ok" type="submit">Submit</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ PROCESSING ============ -->
+    <section id="viewProcessing" class="hidden">
+      <div class="card center">
+        <div class="spinner"></div>
+        <h1>Processing your payment&hellip;</h1>
+        <p class="muted">Matching UTR <b id="procUtr"></b> with the bank&rsquo;s credit alert. Please keep this page open.</p>
+        <p class="muted" id="procElapsed"></p>
+      </div>
+    </section>
+
+    <!-- ============ SUCCESS ============ -->
+    <section id="viewSuccess" class="hidden">
+      <div class="card center">
+        <div class="mark ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h1>Payment successful</h1>
+        <p class="muted">Your payment has been verified.</p>
+        <div style="text-align:left;margin-top:10px">
+          <div class="kv"><span>Amount paid</span><b id="okAmount"></b></div>
+          <div class="kv"><span>UTR</span><span id="okUtr" style="font-family:ui-monospace,monospace;font-weight:700"></span></div>
+        </div>
+        <a id="okBack" class="btn btn-primary mt hidden" href="#">Back to app</a>
+      </div>
+    </section>
+
+    <!-- ============ PARTIAL ============ -->
+    <section id="viewPartial" class="hidden">
+      <div class="card center">
+        <div class="mark part"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6"/><path d="M12 17h.01"/></svg></div>
+        <h1>Your payment is received but it&rsquo;s partial</h1>
+        <div style="text-align:left;margin-top:12px">
+          <div class="kv"><span class="paid-line"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Paid amount</span><b id="partPaid" style="color:var(--ok)"></b></div>
+          <div class="kv remain"><span>Remaining amount</span><b id="partRemain"></b></div>
+          <div class="kv"><span>UTR</span><span id="partUtr" style="font-family:ui-monospace,monospace;font-weight:700"></span></div>
+        </div>
+        <button id="payRemainBtn" class="btn btn-primary mt" type="button">Pay Remaining Amount</button>
+        <a id="partBack" class="btn btn-ghost mt hidden" href="#">Back to app</a>
+      </div>
+    </section>
+
+    <!-- ============ NOT FOUND / ERROR / EXPIRED ============ -->
+    <section id="viewIssue" class="hidden">
+      <div class="card center">
+        <div class="mark bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></div>
+        <h1 id="issueTitle">We couldn&rsquo;t verify this UTR yet</h1>
+        <p class="muted" id="issueText"></p>
+        <button id="issueRetry" class="btn btn-dark mt" type="button">Submit UTR again</button>
+        <a id="issueBack" class="btn btn-ghost mt hidden" href="#">Back to app</a>
+      </div>
+    </section>
+
+    <p class="foot">Powered by {{APP_NAME}}</p>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (function () {
+    var LINK_ID = {{LINK_ID_JSON}};
+    var state = {{INITIAL_STATE_JSON}};
+    var API = '/api/v1/paylinks/' + encodeURIComponent(LINK_ID);
+    var STARTED_KEY = 'paylink_started_' + LINK_ID;
+    var pollTimer = null, procStart = 0, leftPage = false;
+
+    function $(id) { return document.getElementById(id); }
+    function show(id) {
+      ['viewPay', 'viewProcessing', 'viewSuccess', 'viewPartial', 'viewIssue'].forEach(function (v) { $(v).classList.toggle('hidden', v !== id); });
+    }
+    function inr(v) {
+      var n = Number(v || 0);
+      return '\u20B9' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function toast(msg) {
+      var t = $('toast'); t.textContent = msg; t.classList.add('show');
+      clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
+    }
+    function backLinks(url) {
+      ['okBack', 'partBack', 'issueBack'].forEach(function (id) {
+        var a = $(id);
+        if (url && /^https?:\/\//i.test(url)) { a.href = url; a.classList.remove('hidden'); } else { a.classList.add('hidden'); }
+      });
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).then(function () { return true; }, fallback);
+      }
+      return Promise.resolve(fallback());
+      function fallback() {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, 99999);
+          var ok = document.execCommand('copy'); document.body.removeChild(ta); return ok;
+        } catch (e) { return false; }
+      }
+    }
+
+    function openUpi(uri) {
+      // Plain upi:// deep link: Android shows the UPI app chooser (PhonePe, GPay, Paytm...).
+      // In the Flutter wrapper, the WebView navigation delegate must hand non-http(s) URLs to Android.
+      try { window.location.href = uri; } catch (e) {}
+    }
+
+    function markStarted() {
+      try { sessionStorage.setItem(STARTED_KEY, '1'); } catch (e) {}
+    }
+    function revealSubmitButton() {
+      if (!$('utrForm').classList.contains('hidden')) return;
+      $('showUtrBtn').classList.remove('hidden');
+      $('utrWaitHint').classList.add('hidden');
+      if (leftPage) { try { $('utrCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+    }
+
+    function renderPay(s) {
+      show('viewPay');
+      $('merchantName').textContent = s.merchantName || 'Payment';
+      $('amountText').textContent = inr(s.amount);
+      $('orderText').textContent = (s.description ? s.description + ' \u00B7 ' : '') + 'Order ' + s.orderId;
+      var isQr = s.mode === 'QR';
+      $('qrCard').classList.toggle('hidden', !isQr);
+      $('copyCard').classList.toggle('hidden', isQr);
+      if (isQr) {
+        $('qrImg').src = '/paylink/' + encodeURIComponent(s.id) + '/qr.svg';
+        $('qrAppBtn').href = s.upiUri;
+        $('qrVpa').textContent = s.vpa;
+      } else {
+        $('copyAmount').innerHTML = '';
+        var b = document.createElement('b'); b.textContent = inr(s.amount); $('copyAmount').appendChild(b);
+        $('copyVpa').textContent = s.vpa;
+        $('copyPayee').textContent = s.payeeName || '';
+        $('stepAmount').textContent = inr(s.amount);
+      }
+      var started = false;
+      try { started = sessionStorage.getItem(STARTED_KEY) === '1'; } catch (e) {}
+      if (started || (s.claim && s.claim.status !== 'PENDING')) revealSubmitButton();
+    }
+
+    function renderProcessing(s) {
+      show('viewProcessing');
+      $('procUtr').textContent = s.claim ? s.claim.utrMasked : '';
+      if (!procStart) procStart = Date.now();
+      startPolling();
+    }
+
+    function renderSuccess(s) {
+      stopPolling(); show('viewSuccess');
+      $('okAmount').textContent = inr(s.paidAmount || s.amount);
+      $('okUtr').textContent = s.utr || '';
+      backLinks(s.returnUrl);
+    }
+
+    function renderPartial(s) {
+      stopPolling(); show('viewPartial');
+      $('partPaid').textContent = inr(s.paidAmount);
+      $('partRemain').textContent = inr(s.remainingAmount);
+      $('partUtr').textContent = s.utr || '';
+      backLinks(s.returnUrl);
+    }
+
+    var REASONS = {
+      NOT_FOUND_YET: 'No bank credit alert with this UTR has arrived yet. Check the 12-digit UTR in your UPI app and try again in a minute.',
+      ONLY_UNTRUSTED_SENDER_MAIL: 'This UTR could not be matched with an official bank alert.',
+      SENDER_NOT_AUTHENTICATED: 'This UTR could not be matched with an official bank alert.',
+      CREDIT_OLDER_THAN_LINK: 'This UTR belongs to a payment made before this payment request.',
+      GMAIL_NOT_CONNECTED: 'Verification is temporarily unavailable. Please try again shortly.',
+      GMAIL_LOOKUP_FAILED: 'Verification is temporarily unavailable. Please try again shortly.',
+      NO_TRUSTED_SENDERS_CONFIGURED: 'Verification is not set up yet. Please contact the collector.',
+      UTR_ALREADY_USED: 'This UTR has already been used for another payment.'
+    };
+
+    function renderIssue(s) {
+      stopPolling(); show('viewIssue');
+      var c = s.claim || {};
+      if (s.status === 'EXPIRED') {
+        $('issueTitle').textContent = 'This payment link has expired';
+        $('issueText').textContent = 'Please go back to the app and start the payment again.';
+        $('issueRetry').classList.add('hidden');
+      } else {
+        $('issueTitle').textContent = c.status === 'DUPLICATE' ? 'UTR already used' : 'We couldn\u2019t verify this UTR yet';
+        $('issueText').textContent = REASONS[c.reason] || REASONS.NOT_FOUND_YET;
+        $('issueRetry').classList.remove('hidden');
+      }
+      backLinks(s.returnUrl);
+    }
+
+    function render(s) {
+      state = s;
+      if (!s || !s.id) return;
+      if (s.merchantName) $('merchantName').textContent = s.merchantName;
+      if (s.status === 'SUCCESS') return renderSuccess(s);
+      if (s.status === 'PARTIAL') return renderPartial(s);
+      if (s.status === 'UTR_VERIFYING') return renderProcessing(s);
+      if (s.status === 'EXPIRED') return renderIssue(s);
+      if (s.claim && (s.claim.status === 'NOT_FOUND' || s.claim.status === 'DUPLICATE') && showIssueOnce) { showIssueOnce = false; return renderIssue(s); }
+      renderPay(s);
+    }
+    var showIssueOnce = true;
+
+    function fetchState() {
+      return fetch(API, { cache: 'no-store' }).then(function (r) { return r.json(); });
+    }
+    function startPolling() {
+      if (pollTimer) return;
+      pollTimer = setInterval(function () {
+        var secs = Math.round((Date.now() - procStart) / 1000);
+        $('procElapsed').textContent = secs > 4 ? ('Checking\u2026 ' + secs + 's') : '';
+        fetchState().then(function (s) {
+          if (s && s.status !== 'UTR_VERIFYING') { stopPolling(); showIssueOnce = true; render(s); }
+        }).catch(function () {});
+      }, 3000);
+    }
+    function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; procStart = 0; }
+
+    // ---- interactions ----
+    $('copyPayBtn').addEventListener('click', function () {
+      markStarted();
+      copyText(state.vpa).then(function (ok) {
+        toast(ok ? 'UPI ID copied \u2014 opening UPI apps\u2026' : 'Opening UPI apps\u2026');
+        setTimeout(function () { openUpi(state.upiAppUri); }, 450);
+      });
+    });
+    $('qrAppBtn').addEventListener('click', function (e) {
+      e.preventDefault(); markStarted(); openUpi(state.upiUri);
+    });
+
+    // Member returns from the UPI app -> show "Paid ? Submit UTR".
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { leftPage = true; markStarted(); }
+      else if (leftPage) revealSubmitButton();
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) revealSubmitButton(); });
+    window.addEventListener('focus', function () { if (leftPage) revealSubmitButton(); });
+    // Paying by scanning from another phone never hides this page: reveal after a short wait.
+    setTimeout(revealSubmitButton, 20000);
+
+    $('showUtrBtn').addEventListener('click', function () {
+      $('showUtrBtn').classList.add('hidden');
+      $('utrWaitHint').classList.add('hidden');
+      $('utrForm').classList.remove('hidden');
+      try { $('utrCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      $('utrInput').focus();
+    });
+
+    function cleanUtr(v) {
+      var digits = String(v || '').replace(/\D/g, '');
+      var m = String(v || '').match(/(^|\D)(\d{12})(?!\d)/);
+      return m ? m[2] : digits.slice(0, 12);
+    }
+    $('utrInput').addEventListener('input', function () {
+      var c = cleanUtr(this.value); if (c !== this.value) this.value = c;
+      $('utrErr').textContent = '';
+    });
+    $('pasteBtn').addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function (t) {
+          var c = cleanUtr(t);
+          $('utrInput').value = c;
+          if (c.length !== 12) $('utrErr').textContent = 'Clipboard does not contain a 12-digit UTR.';
+        }, function () {
+          $('utrInput').focus(); toast('Long-press the box and tap Paste');
+        });
+      } else {
+        $('utrInput').focus(); toast('Long-press the box and tap Paste');
+      }
+    });
+
+    var ERRORS = {
+      INVALID_UTR: 'UTR must be exactly 12 digits.',
+      UTR_ALREADY_USED: 'This UTR has already been used for another payment.',
+      VERIFICATION_IN_PROGRESS: 'A UTR is already being verified for this payment.',
+      TOO_MANY_ATTEMPTS: 'Too many attempts. Please wait a while and try again.',
+      LINK_EXPIRED: 'This payment link has expired.',
+      ALREADY_PAID: 'This payment is already complete.'
+    };
+
+    $('utrForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var utr = cleanUtr($('utrInput').value);
+      if (!/^\d{12}$/.test(utr)) { $('utrErr').textContent = ERRORS.INVALID_UTR; return; }
+      var btn = $('submitUtrBtn'); btn.disabled = true; btn.textContent = 'Submitting\u2026';
+      fetch(API + '/utr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ utr: utr }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          btn.disabled = false; btn.textContent = 'Submit';
+          if (!res.ok) { $('utrErr').textContent = ERRORS[res.body.error] || res.body.message || 'Could not submit UTR.'; return; }
+          procStart = Date.now(); render(res.body);
+        })
+        .catch(function () { btn.disabled = false; btn.textContent = 'Submit'; $('utrErr').textContent = 'Network error. Please try again.'; });
+    });
+
+    $('issueRetry').addEventListener('click', function () {
+      showIssueOnce = false;
+      renderPay(state);
+      revealSubmitButton();
+      $('showUtrBtn').click();
+    });
+
+    $('payRemainBtn').addEventListener('click', function () {
+      var btn = this; btn.disabled = true; btn.textContent = 'Opening\u2026';
+      fetch(API + '/remaining', { method: 'POST' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.linkId) { window.location.href = '/paylink/' + encodeURIComponent(j.linkId); return; }
+          btn.disabled = false; btn.textContent = 'Pay Remaining Amount'; toast(j.message || 'Could not open payment.');
+        })
+        .catch(function () { btn.disabled = false; btn.textContent = 'Pay Remaining Amount'; toast('Network error.'); });
+    });
+
+    if (state && state.id) render(state);
+    else fetchState().then(render).catch(function () { renderIssue({ status: 'EXPIRED' }); });
+  })();
+  </script>
+</body>
+</html>

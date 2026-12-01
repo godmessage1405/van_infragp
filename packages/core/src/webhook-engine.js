@@ -20,9 +20,11 @@ export class WebhookEngine {
    * Formats and dispatches a signed webhook for a payment event.
    * @param {string} event E.g. 'SUCCESS', 'FAILED', 'EXPIRED', 'CANCELLED'
    * @param {any} session The payment session entity
+   * @param {Record<string, any>} [extra] Optional extra payload fields (e.g. UTR payment links:
+   *   utr, amountReceivedPaise, remainingPaise). Merged on top of the standard payload.
    * @returns {Promise<{ delivered: boolean, deliveryId: string, status?: number, error?: string }>}
    */
-  async dispatch(event, session) {
+  async dispatch(event, session, extra = null) {
     const merchant = this.merchantRepo.findById(session.merchantId);
     if (!merchant || !merchant.webhookUrl) {
       return { delivered: false, deliveryId: '', error: 'No webhook URL configured for merchant.' };
@@ -39,7 +41,8 @@ export class WebhookEngine {
       currency: session.currency || 'INR',
       method: session.method || 'UPI',
       completedAt: session.completedAt ? session.completedAt.toISOString() : new Date().toISOString(),
-      metadata: session.metadata || {}
+      metadata: session.metadata || {},
+      ...(extra && typeof extra === 'object' ? extra : {})
     };
 
     const payloadString = JSON.stringify(payloadObj);
@@ -111,13 +114,18 @@ export class WebhookEngine {
    * Retries overdue pending webhook deliveries with exponential backoff.
    * Backoff strategy: 5s, 30s, 2m, 10m, 1h
    */
-  async retryPending() {
+  async retryPending(options = {}) {
     const nowIso = new Date().toISOString();
+    // Optional scope: only retry deliveries whose payment session uses this method (e.g. 'UPI_UTR').
+    const methodFilter = options.method
+      ? 'AND payment_id IN (SELECT id FROM payment_sessions WHERE method = ?)'
+      : '';
+    const params = options.method ? [this.maxRetries, nowIso, options.method] : [this.maxRetries, nowIso];
     const pending = this.db.query(`
       SELECT * FROM webhook_deliveries
-      WHERE is_successful = 0 AND attempt_count < ? AND next_retry_at <= ?
+      WHERE is_successful = 0 AND attempt_count < ? AND next_retry_at <= ? ${methodFilter}
       LIMIT 20
-    `, [this.maxRetries, nowIso]);
+    `, params);
 
     const results = [];
     const backoffs = [5000, 30000, 120000, 600000, 3600000];
