@@ -2805,8 +2805,8 @@
             <div>
               <label style="display:block; font-size:0.82rem; font-weight:700; margin-bottom:0.35rem;">Webhook Secret
                 (HMAC-SHA256 Signing)</label>
-              <input id="settingWebhookSecret" type="text" readonly
-                style="width:100%; color:#94a3b8; font-family:monospace;" />
+              <input id="settingWebhookSecret" type="text" placeholder="Enter or paste your HMAC-SHA256 webhook secret"
+                style="width:100%; font-family:monospace;" />
             </div>
 
             <button class="btn btn-primary" style="width:auto; align-self:flex-start;"
@@ -4571,6 +4571,7 @@
       const footerGuarantee = document.getElementById('settingFooterGuarantee')?.value.trim() || (currentMerchantBranding?.footerGuarantee || '');
       const counterInstructions = document.getElementById('settingCounterInstructions')?.value.trim() || '';
       const webhookUrl = document.getElementById('settingWebhookUrl')?.value.trim() || '';
+      const webhookSecret = document.getElementById('settingWebhookSecret')?.value.trim() || '';
 
       const supportEmails = (document.getElementById('settingSupportEmails')?.value || '').split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
       const supportMobiles = (document.getElementById('settingSupportMobiles')?.value || '').split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
@@ -4609,6 +4610,7 @@
             merchantId: currentMerchantId || '00000000-0000-0000-0000-000000000001',
             businessName,
             webhookUrl,
+            ...(webhookSecret ? { webhookSecret } : {}),
             supportEmails,
             supportMobiles,
             privacyPolicyUrl: privacyPolicyUrl || null,
