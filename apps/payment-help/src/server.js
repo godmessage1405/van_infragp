@@ -38,7 +38,14 @@ export class HelpServer {
 
   createServer() {
     return http.createServer(async (req, res) => {
-      const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      let url;
+      try {
+        url = new URL((req.url || '/').replace(/^\/+/, '/'), `http://${req.headers.host || 'localhost'}`);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid request URL' }));
+        return;
+      }
       const pathname = url.pathname;
 
       if (req.method === 'OPTIONS') {

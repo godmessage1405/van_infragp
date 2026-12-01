@@ -164,7 +164,14 @@ export class HttpServer {
         return;
       }
 
-      const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      let parsedUrl;
+      try {
+        parsedUrl = new URL((req.url || '/').replace(/^\/+/, '/'), `http://${req.headers.host || 'localhost'}`);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid request URL' }));
+        return;
+      }
       const pathname = parsedUrl.pathname;
       const method = req.method.toUpperCase();
 
