@@ -4268,7 +4268,7 @@
 
         tbody.innerHTML = (data.payments || []).map(p => {
           let verifyBadge = '<span style="color:var(--text-muted); font-size:0.75rem;">-</span>';
-          if (p.status === 'SUCCESS') {
+          if (p.status === 'SUCCESS' || p.status === 'PARTIAL' || p.status === 'PARTIALLY_PAID') {
             const tag = p.verificationTag || (p.verificationLevel >= 2 ? 'Dual Verification' : 'Single Verification');
             if (p.verificationLevel >= 2) {
               verifyBadge = `<span class="badge badge-success">✓✓ ${tag}</span>`;

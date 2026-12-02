@@ -227,7 +227,7 @@ export function registerAdminRoutes(server, ctx) {
     const claimsBySession = new Map();
     try {
       const claimRows = ctx.db.query(`
-        SELECT payment_session_id, utr, status, reason, created_at
+        SELECT payment_session_id, utr, status, reason, matched_amount_paise, created_at
         FROM utr_claims
         WHERE merchant_id = ?
         ORDER BY created_at DESC, rowid DESC
@@ -245,7 +245,7 @@ export function registerAdminRoutes(server, ctx) {
         const latestClaim = claimsBySession.get(p.id);
         const receivedPaise = p.status === 'SUCCESS'
           ? p.amountPaise.toString()
-          : String(p.metadata?.paylink?.result?.amountReceivedPaise ?? p.metadata?.amountPaidPaise ?? 0);
+          : String(p.metadata?.paylinkResult?.amountReceivedPaise ?? latestClaim?.matched_amount_paise ?? p.metadata?.amountPaidPaise ?? 0);
         return {
           id: p.id,
           orderId: p.orderId,
