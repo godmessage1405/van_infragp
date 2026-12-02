@@ -243,10 +243,14 @@ export function registerAdminRoutes(server, ctx) {
     HttpServer.json(res, 200, {
       payments: payments.map(p => {
         const latestClaim = claimsBySession.get(p.id);
+        const receivedPaise = p.status === 'SUCCESS'
+          ? p.amountPaise.toString()
+          : String(p.metadata?.paylink?.result?.amountReceivedPaise ?? p.metadata?.amountPaidPaise ?? 0);
         return {
           id: p.id,
           orderId: p.orderId,
           amountPaise: p.amountPaise.toString(),
+          amountReceivedPaise: receivedPaise,
           currency: p.currency,
           method: p.method,
           status: p.status,

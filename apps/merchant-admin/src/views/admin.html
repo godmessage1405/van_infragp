@@ -4057,10 +4057,13 @@
         const reasonText = p.claimReason
           ? `<span style="font-size:0.78rem; color:var(--text-muted);">${p.claimStatus || ''} &bull; ${p.claimReason}</span>`
           : (p.status === 'SUCCESS' ? '<span style="font-size:0.78rem; color:#10b981;">Verified</span>' : '<span style="color:var(--text-muted); font-size:0.78rem;">-</span>');
+        const amountHtml = (p.status === 'PARTIAL' || p.status === 'PARTIALLY_PAID') && p.amountReceivedPaise
+          ? `₹${(Number(p.amountReceivedPaise) / 100).toFixed(2)} <span style="font-size:0.75rem; color:var(--text-muted);">/ ₹${(Number(p.amountPaise) / 100).toFixed(2)}</span>`
+          : `₹${(Number(p.amountPaise) / 100).toFixed(2)}`;
         return `
           <tr>
             <td><strong>#${p.orderId}</strong></td>
-            <td>₹${(Number(p.amountPaise) / 100).toFixed(2)}</td>
+            <td>${amountHtml}</td>
             <td>${utrHtml}</td>
             <td><span class="badge ${badgeClass}">${p.status}</span></td>
             <td>${reasonText}</td>
@@ -4096,9 +4099,11 @@
       let dualVerify = 0;
 
       payments.forEach(p => {
-        if (p.status === 'SUCCESS') {
+        const isPaidOrPartial = p.status === 'SUCCESS' || p.status === 'PARTIAL' || p.status === 'PARTIALLY_PAID';
+        if (isPaidOrPartial) {
           successCount++;
-          successVol += Number(p.amountPaise);
+          const paidPaise = p.status === 'SUCCESS' ? Number(p.amountPaise) : Number(p.amountReceivedPaise || 0);
+          successVol += paidPaise;
           if (p.verificationLevel >= 2) dualVerify++;
           else singleVerify++;
         }
