@@ -528,9 +528,8 @@
 
   <script>
     (function () {
-      var LINK_ID = {{ LINK_ID_JSON }
-    };
-    var state = {{ INITIAL_STATE_JSON }};
+      var LINK_ID = {{LINK_ID_JSON}};
+      var state = {{INITIAL_STATE_JSON}};
     var API = '/api/v1/paylinks/' + encodeURIComponent(LINK_ID);
     var STARTED_KEY = 'paylink_started_' + LINK_ID;
     var pollTimer = null, procStart = 0, leftPage = false;
