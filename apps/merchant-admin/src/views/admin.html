@@ -1146,6 +1146,32 @@
             </div>
           </div>
 
+          <!-- Live Bhisi / UTR Payment Links Table -->
+          <div style="margin-top:1.5rem;">
+            <div style="font-size:0.92rem; font-weight:700; margin-bottom:0.75rem; color:var(--text-heading);">
+              🔗 Live Payment Links &amp; UTR Verification (Auto-Syncing)
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Amount</th>
+                    <th>UTR</th>
+                    <th>Status</th>
+                    <th>Verification / Reason</th>
+                    <th>Created At</th>
+                  </tr>
+                </thead>
+                <tbody id="livePaylinksTableBody">
+                  <tr>
+                    <td colspan="6" style="text-align:center; color:var(--text-muted); padding:1rem;">Loading live payment links...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- Waiting Queue Table -->
           <div style="margin-top:1.5rem;">
             <div style="font-size:0.92rem; font-weight:700; margin-bottom:0.75rem; color:var(--text-heading);">
@@ -1265,6 +1291,7 @@
                   <th>Order ID</th>
                   <th>Payment ID</th>
                   <th>Amount</th>
+                  <th>UTR</th>
                   <th>Method</th>
                   <th>Status</th>
                   <th>Verification Tier</th>
@@ -3944,6 +3971,7 @@
         const pRes = await fetch(`${API_BASE}/api/v1/admin/payments`);
         const pData = await pRes.json();
         updateKpis(pData.payments || [], qData.queue || []);
+        renderLivePaylinks(pData.payments || []);
 
         if (activeSection === 'operations' && activeSubTab === 'subViewOpsCounter') {
           if (currentSellingMode === 'ONLINE') fetchCodOrders();
@@ -4007,6 +4035,39 @@
         box.className = 'slot-card';
         content.innerHTML = '<div style="color:var(--text-muted); padding:1rem 0;">No payment in verification.</div>';
       }
+    }
+
+    function renderLivePaylinks(payments) {
+      const tbody = document.getElementById('livePaylinksTableBody');
+      if (!tbody) return;
+      const list = (payments || []).slice(0, 20);
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:1rem;">No recent payment links or transactions yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(p => {
+        const badgeClass =
+          p.status === 'SUCCESS' ? 'badge-success'
+          : (p.status === 'UTR_VERIFYING' || p.status === 'PARTIAL' || p.status === 'PARTIALLY_PAID' || p.status === 'PROCESSING') ? 'badge-warning'
+          : (p.status === 'AWAITING_UTR' || p.status === 'ACTIVE') ? 'badge-info'
+          : 'badge-danger';
+        const utrHtml = p.utr
+          ? `<code style="font-weight:700; color:#38bdf8;">${p.utr}</code>`
+          : '<span style="color:var(--text-muted);">— (Awaiting UTR)</span>';
+        const reasonText = p.claimReason
+          ? `<span style="font-size:0.78rem; color:var(--text-muted);">${p.claimStatus || ''} &bull; ${p.claimReason}</span>`
+          : (p.status === 'SUCCESS' ? '<span style="font-size:0.78rem; color:#10b981;">Verified</span>' : '<span style="color:var(--text-muted); font-size:0.78rem;">-</span>');
+        return `
+          <tr>
+            <td><strong>#${p.orderId}</strong></td>
+            <td>₹${(Number(p.amountPaise) / 100).toFixed(2)}</td>
+            <td>${utrHtml}</td>
+            <td><span class="badge ${badgeClass}">${p.status}</span></td>
+            <td>${reasonText}</td>
+            <td>${new Date(p.createdAt).toLocaleTimeString()}</td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function renderQueueTable(queue) {
@@ -4215,13 +4276,20 @@
             ? p.verificationSources.map(s => `<code style="font-size:0.7rem; background:#0f172a; padding:0.15rem 0.35rem; border-radius:0.25rem; margin-right:0.2rem; border:1px solid var(--border); color:#93c5fd;">${s === 'GOOGLE_MESSAGES' ? 'SMS' : s}</code>`).join('')
             : '<span style="color:var(--text-muted); font-size:0.75rem;">-</span>';
 
+          const statusBadgeClass =
+            p.status === 'SUCCESS' ? 'badge-success'
+            : (p.status === 'UTR_VERIFYING' || p.status === 'PARTIAL' || p.status === 'PARTIALLY_PAID' || p.status === 'PROCESSING') ? 'badge-warning'
+            : (p.status === 'AWAITING_UTR' || p.status === 'ACTIVE') ? 'badge-info'
+            : 'badge-danger';
+
           return `
           <tr>
             <td><strong>Order #${p.orderId}</strong></td>
             <td><code>${p.id}</code></td>
             <td>₹${(Number(p.amountPaise) / 100).toFixed(2)}</td>
+            <td>${p.utr ? `<code>${p.utr}</code>` : '<span style="color:var(--text-muted);">—</span>'}</td>
             <td>${p.method}</td>
-            <td><span class="badge ${p.status === 'SUCCESS' ? 'badge-success' : (p.status === 'ACTIVE' ? 'badge-info' : 'badge-danger')}">${p.status}</span></td>
+            <td><span class="badge ${statusBadgeClass}">${p.status}</span></td>
             <td>${verifyBadge}</td>
             <td>${sourcesChips}</td>
             <td>${new Date(p.createdAt).toLocaleTimeString()}</td>

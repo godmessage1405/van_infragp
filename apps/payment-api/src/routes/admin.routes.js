@@ -223,21 +223,45 @@ export function registerAdminRoutes(server, ctx) {
     const limit = parseInt(req.query.limit || '50', 10);
     const payments = ctx.sessionRepo.findByMerchantId(merchantId, limit);
 
+    // Fetch latest UTR claim per session so live paylink UTRs appear immediately during verification
+    const claimsBySession = new Map();
+    try {
+      const claimRows = ctx.db.query(`
+        SELECT payment_session_id, utr, status, reason, created_at
+        FROM utr_claims
+        WHERE merchant_id = ?
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT 200
+      `, [merchantId]);
+      for (const row of claimRows) {
+        if (!claimsBySession.has(row.payment_session_id)) {
+          claimsBySession.set(row.payment_session_id, row);
+        }
+      }
+    } catch {}
+
     HttpServer.json(res, 200, {
-      payments: payments.map(p => ({
-        id: p.id,
-        orderId: p.orderId,
-        amountPaise: p.amountPaise.toString(),
-        currency: p.currency,
-        method: p.method,
-        status: p.status,
-        utr: p.utr || p.metadata?.attributedUtr || p.metadata?.submittedUtr || null,
-        verificationLevel: p.verificationLevel || 0,
-        verificationSources: p.verificationSources || [],
-        verificationTag: p.verificationTag || 'UNVERIFIED',
-        createdAt: p.createdAt,
-        completedAt: p.completedAt
-      }))
+      payments: payments.map(p => {
+        const latestClaim = claimsBySession.get(p.id);
+        return {
+          id: p.id,
+          orderId: p.orderId,
+          amountPaise: p.amountPaise.toString(),
+          currency: p.currency,
+          method: p.method,
+          status: p.status,
+          utr: p.utr || latestClaim?.utr || p.metadata?.attributedUtr || p.metadata?.submittedUtr || null,
+          claimStatus: latestClaim?.status || null,
+          claimReason: latestClaim?.reason || null,
+          isPaylink: Boolean(p.metadata?.paylink),
+          expiresAt: p.metadata?.paylink?.expiresAt || p.expiresAt || null,
+          verificationLevel: p.verificationLevel || 0,
+          verificationSources: p.verificationSources || [],
+          verificationTag: p.verificationTag || 'UNVERIFIED',
+          createdAt: p.createdAt,
+          completedAt: p.completedAt
+        };
+      })
     });
   });
 
