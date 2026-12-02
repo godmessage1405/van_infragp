@@ -418,9 +418,9 @@
         </div>
         <a id="qrAppBtn" class="btn btn-ghost mt" href="#">Pay with UPI app on this phone</a>
         <div style="display:flex; gap:8px; margin-top:8px;">
-          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-scheme="phonepe://" data-app-name="PhonePe"><img src="/icons/phonepe.png" alt="" style="width:18px; height:18px; border-radius:4px;"> PhonePe</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-scheme="gpay://" data-app-name="GPay"><img src="/icons/gpay.png" alt="" style="width:18px; height:18px; border-radius:4px;"> GPay</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-scheme="paytmmp://" data-app-name="Paytm"><img src="/icons/paytm.png" alt="" style="width:18px; height:18px; border-radius:4px;"> Paytm</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-id="phonepe" data-app-scheme="phonepe://pay" data-app-name="PhonePe"><img src="/icons/phonepe.png" alt="" style="width:18px; height:18px; border-radius:4px;"> PhonePe</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-id="gpay" data-app-scheme="tez://upi/pay" data-app-name="GPay"><img src="/icons/gpay.png" alt="" style="width:18px; height:18px; border-radius:4px;"> GPay</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-id="paytm" data-app-scheme="paytmmp://pay" data-app-name="Paytm"><img src="/icons/paytm.png" alt="" style="width:18px; height:18px; border-radius:4px;"> Paytm</button>
         </div>
         <p class="hint">UPI ID: <b id="qrVpa"></b></p>
       </div>
@@ -435,9 +435,9 @@
         </div>
         <button id="copyPayBtn" class="btn btn-primary mt" type="button">&#128203; Copy &amp; Pay</button>
         <div style="display:flex; gap:8px; margin-top:8px;">
-          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-scheme="phonepe://" data-app-name="PhonePe"><img src="/icons/phonepe.png" alt="" style="width:18px; height:18px; border-radius:4px;"> PhonePe</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-scheme="gpay://" data-app-name="GPay"><img src="/icons/gpay.png" alt="" style="width:18px; height:18px; border-radius:4px;"> GPay</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-scheme="paytmmp://" data-app-name="Paytm"><img src="/icons/paytm.png" alt="" style="width:18px; height:18px; border-radius:4px;"> Paytm</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-id="phonepe" data-app-scheme="phonepe://pay" data-app-name="PhonePe"><img src="/icons/phonepe.png" alt="" style="width:18px; height:18px; border-radius:4px;"> PhonePe</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-id="gpay" data-app-scheme="tez://upi/pay" data-app-name="GPay"><img src="/icons/gpay.png" alt="" style="width:18px; height:18px; border-radius:4px;"> GPay</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="flex:1; height:42px; font-size:13px;" data-app-id="paytm" data-app-scheme="paytmmp://pay" data-app-name="Paytm"><img src="/icons/paytm.png" alt="" style="width:18px; height:18px; border-radius:4px;"> Paytm</button>
         </div>
         <ol class="steps">
           <li>Tap <b>Copy &amp; Pay</b> &mdash; the UPI ID is copied and your UPI app opens.</li>
@@ -712,14 +712,27 @@
       });
     });
 
-    document.querySelectorAll('[data-app-scheme]').forEach(function (btn) {
+    function openPaymentApp(appId, fallbackScheme) {
+      if (window.FlutterPayment && typeof window.FlutterPayment.openApp === 'function') {
+        window.FlutterPayment.openApp(appId);
+        return;
+      }
+      if (window.flutter_inappwebview && typeof window.flutter_inappwebview.callHandler === 'function') {
+        window.flutter_inappwebview.callHandler('FlutterPayment', appId);
+        return;
+      }
+      openUpi(fallbackScheme || 'upi://pay');
+    }
+
+    document.querySelectorAll('[data-app-id]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        var appId = btn.getAttribute('data-app-id');
         var scheme = btn.getAttribute('data-app-scheme');
         var name = btn.getAttribute('data-app-name') || 'UPI App';
         markStarted();
         copyText(state.vpa).then(function (ok) {
           toast(ok ? ('UPI ID copied \u2014 opening ' + name + '\u2026') : ('Opening ' + name + '\u2026'));
-          setTimeout(function () { openUpi(scheme); }, 350);
+          setTimeout(function () { openPaymentApp(appId, scheme); }, 350);
         });
       });
     });
