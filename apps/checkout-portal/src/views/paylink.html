@@ -70,16 +70,16 @@
 
     .wrap {
       max-width: 460px;
-      margin: -48px auto 0;
-      padding: 0 14px 40px;
+      margin: -36px auto 0;
+      padding: 0 12px 16px;
     }
 
     .card {
       background: #fff;
-      border-radius: 22px;
-      padding: 20px 18px;
+      border-radius: 18px;
+      padding: 13px 14px;
       box-shadow: 0 10px 30px -12px rgba(15, 23, 42, .25);
-      margin-bottom: 12px;
+      margin-bottom: 8px;
     }
 
     .label {
@@ -104,10 +104,10 @@
     }
 
     .amount {
-      font-size: 40px;
+      font-size: 32px;
       font-weight: 900;
       letter-spacing: -.02em;
-      margin: 6px 0 0;
+      margin: 4px 0 0;
       font-variant-numeric: tabular-nums;
     }
 
@@ -115,23 +115,23 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 6px 0 2px;
+      padding: 2px 0 0;
     }
 
     .qr-box img {
-      width: 232px;
-      height: 232px;
-      border-radius: 16px;
+      width: 158px;
+      height: 158px;
+      border-radius: 14px;
       border: 1px solid var(--line);
-      padding: 8px;
+      padding: 6px;
       background: #fff;
     }
 
     .hint {
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
       text-align: center;
-      margin: 10px 0 0;
+      margin: 6px 0 0;
     }
 
     .vpa-box {
@@ -154,9 +154,9 @@
       appearance: none;
       border: 0;
       width: 100%;
-      height: 54px;
-      border-radius: 16px;
-      font-size: 16.5px;
+      height: 46px;
+      border-radius: 14px;
+      font-size: 15px;
       font-weight: 800;
       cursor: pointer;
       display: inline-flex;
@@ -202,16 +202,16 @@
     }
 
     .mt {
-      margin-top: 12px;
+      margin-top: 8px;
     }
 
     .warn-red {
       color: var(--bad);
       font-weight: 900;
-      font-size: 16px;
+      font-size: 13.5px;
       text-align: center;
-      line-height: 1.35;
-      margin: 16px 4px 14px;
+      line-height: 1.3;
+      margin: 6px 4px 8px;
     }
 
     .steps {
@@ -414,7 +414,7 @@
       <div class="card" id="qrCard">
         <div class="qr-box">
           <img id="qrImg" alt="UPI QR code">
-          <p class="hint">Scan this QR with any UPI app (GPay, PhonePe, Paytm, BHIM)</p>
+          <p class="hint">Scan this QR with any UPI app</p>
         </div>
         <a id="qrAppBtn" class="btn btn-ghost mt" href="#">Pay with UPI app on this phone</a>
         <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; width:100%; margin-top:8px;">
