@@ -594,7 +594,7 @@
       $('copyCard').classList.toggle('hidden', isQr);
       if (isQr) {
         $('qrImg').src = '/paylink/' + encodeURIComponent(s.id) + '/qr.svg';
-        $('qrAppBtn').href = s.upiUri;
+        $('qrAppBtn').href = 'upi://pay';
         $('qrVpa').textContent = s.vpa;
       } else {
         $('copyAmount').innerHTML = '';
@@ -694,7 +694,12 @@
       });
     });
     $('qrAppBtn').addEventListener('click', function (e) {
-      e.preventDefault(); markStarted(); openUpi(state.upiUri);
+      e.preventDefault();
+      markStarted();
+      copyText(state.vpa).then(function (ok) {
+        toast(ok ? 'UPI ID copied \u2014 opening UPI apps\u2026' : 'Opening UPI apps\u2026');
+        setTimeout(function () { openUpi('upi://pay'); }, 350);
+      });
     });
 
     // Member returns from the UPI app -> show "Paid ? Submit UTR".
