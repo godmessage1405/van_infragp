@@ -3,6 +3,7 @@ import { HttpServer } from '../server.js';
 import { toPaise, toRupeesString, generateHmac } from '@youpi/common';
 import { TrustedSenderRepository } from '@youpi/db';
 import { verifyAdminRequest } from '../services/admin-auth.js';
+import { getInfravanWalletStatus } from '../services/infravan-wallet.service.js';
 
 /**
  * UTR Payment Link routes.
@@ -119,7 +120,9 @@ export function registerPaylinkRoutes(server, ctx) {
   // ------------------------------------------------------------------ public
   server.get('/api/v1/paylinks/:id', async (req, res, params) => {
     try {
-      HttpServer.json(res, 200, svc.publicState(params.id));
+      const state = svc.publicState(params.id);
+      const wallet = await getInfravanWalletStatus(ctx.db);
+      HttpServer.json(res, 200, { ...state, walletBlocked: Boolean(wallet.blocked) });
     } catch (err) {
       sendError(res, err);
     }
@@ -127,9 +130,17 @@ export function registerPaylinkRoutes(server, ctx) {
 
   server.post('/api/v1/paylinks/:id/utr', async (req, res, params) => {
     try {
+      const wallet = await getInfravanWalletStatus(ctx.db);
+      if (wallet.blocked) {
+        HttpServer.json(res, 402, {
+          error: 'INSUFFICIENT_INFRAVAN_CREDITS',
+          message: 'Infravan Credits are not Enough to Process this Transaction'
+        });
+        return;
+      }
       const body = await HttpServer.parseBody(req);
       svc.submitUtr(params.id, body.utr, { clientIp: clientIp(req) });
-      HttpServer.json(res, 202, svc.publicState(params.id));
+      HttpServer.json(res, 202, { ...svc.publicState(params.id), walletBlocked: false });
     } catch (err) {
       sendError(res, err);
     }

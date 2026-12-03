@@ -1110,6 +1110,17 @@
           <div class="kpi-title">Dual Verified (2 Sources: SMS + Gmail)</div>
           <div class="kpi-value" id="kpiDualVerify" style="color:var(--success); font-size:1.5rem;">0</div>
         </div>
+        <div class="kpi-box" id="kpiInfravanWalletBox" style="border:1px solid rgba(254, 147, 44, 0.45);">
+          <div class="kpi-title" style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+            <span>Infravan Wallet</span>
+            <span id="kpiWalletModeBadge" class="badge badge-info" style="font-size:0.65rem; padding:0.15rem 0.4rem; display:none;">FREE CALLS</span>
+          </div>
+          <div class="kpi-value" id="kpiInfravanWalletVal" style="color:#fe932c; font-size:1.45rem;">Syncing...</div>
+          <div style="font-size:0.72rem; color:var(--text-muted); margin-top:0.25rem; display:flex; justify-content:space-between; align-items:center;">
+            <span>sachinkakade24jul@gmail.com</span>
+            <a href="javascript:void(0)" onclick="switchSubView('operations', 'subViewOpsWalletCharges')" style="color:#fe932c; font-weight:700; text-decoration:none;">1.9% History →</a>
+          </div>
+        </div>
       </div>
 
       <!-- SUB-VIEW 1.1: LIVE QUEUE & SLOTS -->
@@ -1304,6 +1315,43 @@
               <tbody id="paymentsLedgerTbody">
                 <tr>
                   <td colspan="10" style="text-align:center; padding:1.5rem;">Loading transactions...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 1.5: INFRAVAN WALLET CHARGES (1.9% FEE HISTORY) -->
+      <div id="subViewOpsWalletCharges" hidden>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-heading">💰 Infravan Wallet &amp; 1.9% Fee History (sachinkakade24jul@gmail.com)</div>
+              <div class="card-subtext">Live wallet balance synced from infravan.tech. Every SUCCESS or PARTIAL payment deducts 1.9% automatically.</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.75rem;">
+              <span class="badge badge-info" id="walletPageBalanceBadge" style="font-size:0.85rem; padding:0.4rem 0.75rem;">Balance: Syncing...</span>
+              <button class="btn btn-secondary" onclick="fetchInfravanWallet(true)">Refresh</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date &amp; Time</th>
+                  <th>Order ID</th>
+                  <th>UTR</th>
+                  <th>Payment Status</th>
+                  <th>Paid Amount</th>
+                  <th>1.9% Fee Deducted</th>
+                  <th>Wallet After</th>
+                  <th>Sync</th>
+                </tr>
+              </thead>
+              <tbody id="walletChargesTbody">
+                <tr>
+                  <td colspan="8" style="text-align:center; padding:1.5rem; color:var(--text-muted);">Loading wallet charge history...</td>
                 </tr>
               </tbody>
             </table>
@@ -1911,6 +1959,22 @@
     <!-- SECTION 3: DEVELOPER & INFRASTRUCTURE HUB (Merged Control Center)          -->
     <!-- ========================================================================= -->
     <div id="sectionDeveloperHub" hidden>
+
+      <!-- TEMPORARY DEMO TOGGLE: WITHOUT WALLET MODE (FREE CALLS) -->
+      <div class="card" id="withoutWalletModeCard" style="border:1.5px solid rgba(254, 147, 44, 0.45); margin-bottom:1.25rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+          <div>
+            <div class="card-heading" style="margin-bottom:0.2rem;">⚡ Without Wallet Mode (Free Calls)</div>
+            <div class="card-subtext">When ON, payments work without checking or deducting 1.9% Infravan Wallet credits (for demo/testing). Turn OFF for live wallet billing.</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.75rem;">
+            <span id="withoutWalletStatusBadge" class="badge badge-warning">OFF (Wallet Required)</span>
+            <button type="button" id="btnToggleWithoutWallet" class="btn btn-primary" onclick="toggleWithoutWalletMode()" style="white-space:nowrap;">
+              Enable Free Calls Mode
+            </button>
+          </div>
+        </div>
+      </div>
 
       <!-- SUB-VIEW: DEVELOPER TOOLS -> PAYMENT SIMULATOR (FEATURE 65) -->
       <div id="subViewDevSimulator" hidden>
@@ -3587,6 +3651,7 @@
           { id: 'subViewOpsLive', label: '📊 Live Monitor & Slots', viewId: 'subViewOpsLive' },
           { id: 'subViewOpsCounter', label: '🏪 Counter Desk (POS Cashier)', viewId: 'subViewOpsCounter' },
           { id: 'subViewOpsTransactions', label: '💳 Transactions Ledger', viewId: 'subViewOpsTransactions' },
+          { id: 'subViewOpsWalletCharges', label: '💰 Wallet Charges (1.9%)', viewId: 'subViewOpsWalletCharges' },
           { id: 'subViewOpsObservers', label: '📡 Payment Observers Status', viewId: 'subViewOpsObservers' }
         ];
       } else if (sectionId === 'storeSettings') {
@@ -3653,6 +3718,7 @@
         else fetchCounterPayments();
       }
       if (subViewId === 'subViewOpsTransactions') fetchPaymentsLedger();
+      if (subViewId === 'subViewOpsWalletCharges') fetchInfravanWallet(true);
       if (subViewId === 'subViewOpsObservers') fetchObserversStatus();
       if (subViewId === 'subViewDevAndroid') {
         fetchObserversStatus();
@@ -3973,6 +4039,7 @@
         const pData = await pRes.json();
         updateKpis(pData.payments || [], qData.queue || []);
         renderLivePaylinks(pData.payments || []);
+        fetchInfravanWallet(false);
 
         if (activeSection === 'operations' && activeSubTab === 'subViewOpsCounter') {
           if (currentSellingMode === 'ONLINE') fetchCodOrders();
@@ -4035,6 +4102,86 @@
       } else {
         box.className = 'slot-card';
         content.innerHTML = '<div style="color:var(--text-muted); padding:1rem 0;">No payment in verification.</div>';
+      }
+    }
+
+    let currentWithoutWalletMode = false;
+
+    async function fetchInfravanWallet(forceRefresh = false) {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/admin/infravan-wallet${forceRefresh ? '?refresh=1' : ''}`);
+        const data = await res.json();
+        const w = data.wallet || {};
+        currentWithoutWalletMode = Boolean(w.withoutWalletMode);
+
+        const kpiEl = document.getElementById('kpiInfravanWalletVal');
+        if (kpiEl) {
+          kpiEl.textContent = w.formattedBalance || '₹0.00 INR';
+          kpiEl.style.color = (!w.withoutWalletMode && !w.hasCredits) ? 'var(--danger)' : '#fe932c';
+        }
+        const badgeEl = document.getElementById('kpiWalletModeBadge');
+        if (badgeEl) {
+          badgeEl.style.display = w.withoutWalletMode ? 'inline-block' : 'none';
+        }
+        const pageBadge = document.getElementById('walletPageBalanceBadge');
+        if (pageBadge) {
+          pageBadge.textContent = `Balance: ${w.formattedBalance || '₹0.00 INR'}`;
+        }
+
+        const statusBadge = document.getElementById('withoutWalletStatusBadge');
+        const toggleBtn = document.getElementById('btnToggleWithoutWallet');
+        if (statusBadge && toggleBtn) {
+          if (w.withoutWalletMode) {
+            statusBadge.className = 'badge badge-success';
+            statusBadge.textContent = 'ON (Free Calls Active)';
+            toggleBtn.textContent = 'Disable Free Calls (Charge 1.9%)';
+          } else {
+            statusBadge.className = 'badge badge-warning';
+            statusBadge.textContent = 'OFF (Wallet Required)';
+            toggleBtn.textContent = 'Enable Free Calls Mode';
+          }
+        }
+
+        const tbody = document.getElementById('walletChargesTbody');
+        if (tbody) {
+          const charges = data.charges || [];
+          if (charges.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:1.5rem; color:var(--text-muted);">No wallet charges recorded yet.</td></tr>';
+          } else {
+            tbody.innerHTML = charges.map(c => {
+              const syncBadge = c.sync_status === 'SYNCED' ? 'badge-success' : (c.sync_status === 'FREE_MODE' ? 'badge-info' : 'badge-danger');
+              return `
+                <tr>
+                  <td>${new Date(c.created_at + (c.created_at.endsWith('Z') ? '' : 'Z')).toLocaleString()}</td>
+                  <td><strong>#${c.order_id}</strong></td>
+                  <td>${c.utr ? `<code>${c.utr}</code>` : '—'}</td>
+                  <td><span class="badge ${c.payment_status === 'SUCCESS' ? 'badge-success' : 'badge-warning'}">${c.payment_status}</span></td>
+                  <td>₹${Number(c.paid_inr || 0).toFixed(2)}</td>
+                  <td style="font-weight:700; color:#f97316;">-₹${Number(c.fee_inr || 0).toFixed(4)}</td>
+                  <td>${c.wallet_after_formatted || '—'}</td>
+                  <td><span class="badge ${syncBadge}">${c.sync_status}</span></td>
+                </tr>
+              `;
+            }).join('');
+          }
+        }
+      } catch (e) { }
+    }
+
+    async function toggleWithoutWalletMode() {
+      try {
+        const nextMode = !currentWithoutWalletMode;
+        const res = await fetch(`${API_BASE}/api/v1/admin/infravan-wallet/mode`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ withoutWalletMode: nextMode })
+        });
+        if (res.ok) {
+          await fetchInfravanWallet(true);
+          showAdminToast(nextMode ? 'Without Wallet Mode (Free Calls) ENABLED!' : 'Live Infravan Wallet Billing ENABLED!');
+        }
+      } catch (e) {
+        alert('Failed to update Without Wallet Mode');
       }
     }
 

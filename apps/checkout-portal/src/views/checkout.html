@@ -4067,6 +4067,21 @@
                 </div>
               </div>
 
+              <!-- VIEW H: INSUFFICIENT INFRAVAN CREDITS -->
+              <div id="viewNoCreditsCheckout" hidden>
+                <div style="text-align:center; padding:32px 18px;">
+                  <div style="width:76px; height:76px; border-radius:50%; margin:0 auto 16px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#fbbf24,#ea580c); color:#fff; animation:ypgPulseAlert 2s infinite ease-in-out;">
+                    <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="6" width="20" height="14" rx="3" />
+                      <path d="M16 13h2" />
+                      <path d="M6 6V4a2 2 0 0 1 2-2h8" />
+                    </svg>
+                  </div>
+                  <h2 style="font-size:19px; font-weight:800; color:#0f172a; margin:0 0 8px;">Infravan Credits are not Enough to Process this Transaction</h2>
+                  <p style="font-size:13px; color:#64748b; line-height:1.5; margin:0 0 18px;">Merchant Infravan Wallet balance is ₹0.00. Payments are temporarily paused until credits are refilled.</p>
+                </div>
+              </div>
+
               <!-- VIEW E: DEDICATED PAYMENT EXPIRED / FAILED VIEW (CLEAN & CENTERED) -->
               <div id="viewFailedContent" hidden>
                 <div class="ypg-expired-box">
@@ -5421,6 +5436,8 @@
       if (vBlocked) vBlocked.hidden = true;
       const vDup = document.getElementById('viewDuplicateSessionContent');
       if (vDup) vDup.hidden = true;
+      const vNoCred = document.getElementById('viewNoCreditsCheckout');
+      if (vNoCred) vNoCred.hidden = true;
     }
 
     function formatTime(totalSec) {
@@ -6520,6 +6537,17 @@
       renderTimeSavingBanners(data);
 
       // 3. Status Handling: BLOCKED, QUEUED, ACTIVE, PROCESSING, SUCCESS, FAILED, EXPIRED
+      if (data.walletBlocked && data.status !== 'SUCCESS') {
+        const bar = document.getElementById('paymentMethodSelectorBar');
+        if (bar) bar.style.display = 'none';
+        hideAllContent();
+        const nc = document.getElementById('viewNoCreditsCheckout');
+        if (nc) nc.hidden = false;
+        const f = document.getElementById('ypgStickyFooter');
+        if (f) f.style.display = 'none';
+        return;
+      }
+
       if (data.status === 'BLOCKED' || data.isBanned || data.fraudDetected) {
         renderBlockedState(data);
         return;

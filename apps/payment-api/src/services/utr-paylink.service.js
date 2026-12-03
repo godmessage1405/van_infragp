@@ -7,6 +7,7 @@ import {
   buildUpiUri,
   DEFAULT_QR_MAX_PAISE
 } from '@youpi/core';
+import { chargeInfravanWalletForPayment } from './infravan-wallet.service.js';
 
 /**
  * UTR Payment Links ("paylinks").
@@ -414,6 +415,14 @@ export class UtrPaylinkService {
       });
       try { this.server?.broadcastSse(link.id, 'status_change', { status: updated.status }); } catch {}
       this.dispatchWebhook(updated).catch(() => {});
+      chargeInfravanWalletForPayment(this.db, {
+        merchantId: link.merchantId,
+        paymentId: link.id,
+        orderId: link.orderId,
+        utr: claim.utr,
+        status: updated.status,
+        paidPaise: verdict.amountPaise
+      }).catch(() => {});
     }
     return { outcome: isFull ? 'SUCCESS' : 'PARTIAL', amountPaise: verdict.amountPaise, remainingPaise: verdict.remainingPaise };
   }

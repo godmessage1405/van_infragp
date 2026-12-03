@@ -269,3 +269,24 @@ CREATE TABLE IF NOT EXISTS utr_claims (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_utr_claims_one_time_use ON utr_claims (utr) WHERE status IN ('PENDING', 'VERIFIED');
 CREATE INDEX IF NOT EXISTS idx_utr_claims_session ON utr_claims (payment_session_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_utr_claims_due ON utr_claims (status, next_attempt_at);
+
+-- 14. Infravan Wallet Charge Ledger (1.9% fee per SUCCESS / PARTIAL payment)
+CREATE TABLE IF NOT EXISTS infravan_wallet_charges (
+    id TEXT PRIMARY KEY,
+    charge_key TEXT NOT NULL UNIQUE,
+    merchant_id TEXT NOT NULL,
+    payment_session_id TEXT NOT NULL,
+    order_id TEXT NOT NULL,
+    utr TEXT,
+    payment_status TEXT NOT NULL,
+    paid_paise INTEGER NOT NULL,
+    paid_inr REAL NOT NULL,
+    fee_inr REAL NOT NULL,
+    fee_usd REAL NOT NULL DEFAULT 0,
+    wallet_currency TEXT NOT NULL DEFAULT 'INR',
+    wallet_after_formatted TEXT,
+    sync_status TEXT NOT NULL DEFAULT 'PENDING',
+    error_message TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_charges_created ON infravan_wallet_charges (merchant_id, created_at DESC);

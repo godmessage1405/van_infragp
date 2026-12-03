@@ -1,6 +1,7 @@
 import { HttpServer } from '../server.js';
 import { toRupeesString, buildUpiUri, PaymentStatus, PaymentMethod, UPI_PROVIDERS } from '@youpi/common';
 import { validateSessionDeviceAccess } from '@youpi/core';
+import { getInfravanWalletStatus, chargeInfravanWalletForPayment } from '../services/infravan-wallet.service.js';
 
 /**
  * Validates device access to an active payment session.
@@ -554,6 +555,7 @@ export function registerCheckoutRoutes(server, ctx) {
     }
 
     const upiServerIndicator = await checkUpiServerHealth(ctx, enabledMethods, sellingMode, session.merchantId);
+    const walletStatus = await getInfravanWalletStatus(ctx.db, session.merchantId);
 
     HttpServer.json(res, 200, {
       paymentId: session.id,
@@ -563,6 +565,7 @@ export function registerCheckoutRoutes(server, ctx) {
       amountPaise: session.amountPaise.toString(),
       currency: session.currency,
       status: session.status,
+      walletBlocked: Boolean(walletStatus.blocked),
       partiallyPaid: session.status === 'PARTIALLY_PAID' || Boolean(session.metadata?.partiallyPaid),
       amountPaid: session.metadata?.amountPaid || null,
       remainingAmount: session.metadata?.remainingAmount || null,
@@ -1071,6 +1074,14 @@ export function registerCheckoutRoutes(server, ctx) {
         `, [cleanUtr, session.id]);
 
         ctx.obsRepo.markAttributed(matchedObs.id, session.id);
+        chargeInfravanWalletForPayment(ctx.db, {
+          merchantId: session.merchantId,
+          paymentId: session.id,
+          orderId: session.orderId,
+          utr: cleanUtr,
+          status: 'PARTIALLY_PAID',
+          paidPaise: Number(paidPaise)
+        }).catch(() => {});
 
         server.broadcastSse(session.id, 'status_change', {
           status: 'PARTIALLY_PAID',

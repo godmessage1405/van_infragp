@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PaymentStatus } from '@youpi/common';
+import { chargeInfravanWalletForPayment } from './services/infravan-wallet.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -164,6 +165,14 @@ export function createPaymentApp(customDb = null, options = {}) {
         sources: data.sources || session.verificationSources
       });
       webhookEngine.dispatch('SUCCESS', session).catch(() => {});
+      chargeInfravanWalletForPayment(db, {
+        merchantId: session.merchantId,
+        paymentId: session.id,
+        orderId: session.orderId,
+        utr: session.utr || session.metadata?.attributedUtr || session.metadata?.submittedUtr || null,
+        status: 'SUCCESS',
+        paidPaise: Number(session.amountPaise)
+      }).catch(() => {});
       handleSlotFreedAndPromote(session.receivingAccountId);
     }
   });
@@ -190,6 +199,14 @@ export function createPaymentApp(customDb = null, options = {}) {
         utr: data.utr,
         message: `Partially paid: ₹${data.paidRupees} received. Remaining balance: ₹${data.remainingRupees}`
       });
+      chargeInfravanWalletForPayment(db, {
+        merchantId: session.merchantId,
+        paymentId: session.id,
+        orderId: session.orderId,
+        utr: data.utr || null,
+        status: 'PARTIALLY_PAID',
+        paidPaise: Number(data.paidPaise)
+      }).catch(() => {});
     }
   });
 

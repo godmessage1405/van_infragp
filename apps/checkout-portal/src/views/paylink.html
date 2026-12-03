@@ -298,6 +298,16 @@
       background: linear-gradient(135deg, #f87171, #dc2626);
     }
 
+    @keyframes creditPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 16px rgba(245, 158, 11, 0); }
+    }
+
+    .mark.credits-low {
+      background: linear-gradient(135deg, #fbbf24, #ea580c);
+      animation: creditPulse 2s ease-in-out infinite;
+    }
+
     .mark svg {
       width: 44px;
       height: 44px;
@@ -532,6 +542,22 @@
       </div>
     </section>
 
+    <!-- ============ INSUFFICIENT INFRAVAN CREDITS ============ -->
+    <section id="viewNoCredits" class="hidden">
+      <div class="card center" style="padding: 28px 20px;">
+        <div class="mark credits-low">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="20" height="14" rx="3" />
+            <path d="M16 13h2" />
+            <path d="M6 6V4a2 2 0 0 1 2-2h8" />
+          </svg>
+        </div>
+        <h1 style="color:#0f172a; font-size:20px; margin-bottom:8px;">Infravan Credits are not Enough to Process this Transaction</h1>
+        <p class="muted" style="margin-bottom:14px;">The merchant&rsquo;s Infravan Credit balance is currently ₹0.00. Payments are paused until credits are refilled.</p>
+        <a id="noCreditsBack" class="btn btn-dark mt hidden" href="#">Back to app</a>
+      </div>
+    </section>
+
     <p class="foot">Powered by {{APP_NAME}}</p>
   </div>
   <div class="toast" id="toast"></div>
@@ -546,7 +572,7 @@
 
     function $(id) { return document.getElementById(id); }
     function show(id) {
-      ['viewPay', 'viewProcessing', 'viewSuccess', 'viewPartial', 'viewIssue'].forEach(function (v) { $(v).classList.toggle('hidden', v !== id); });
+      ['viewPay', 'viewProcessing', 'viewSuccess', 'viewPartial', 'viewIssue', 'viewNoCredits'].forEach(function (v) { $(v).classList.toggle('hidden', v !== id); });
     }
     function inr(v) {
       var n = Number(v || 0);
@@ -557,8 +583,9 @@
       clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
     }
     function backLinks(url) {
-      ['okBack', 'partBack', 'issueBack'].forEach(function (id) {
+      ['okBack', 'partBack', 'issueBack', 'noCreditsBack'].forEach(function (id) {
         var a = $(id);
+        if (!a) return;
         if (url && /^https?:\/\//i.test(url)) { a.href = url; a.classList.remove('hidden'); } else { a.classList.add('hidden'); }
       });
     }
@@ -683,6 +710,12 @@
       if (s.merchantName) $('merchantName').textContent = s.merchantName;
       if (s.status === 'SUCCESS') return renderSuccess(s);
       if (s.status === 'PARTIAL') return renderPartial(s);
+      if (s.walletBlocked) {
+        stopPolling();
+        show('viewNoCredits');
+        backLinks(s.returnUrl);
+        return;
+      }
       if (s.status === 'UTR_VERIFYING') return renderProcessing(s);
       if (s.status === 'EXPIRED') return renderIssue(s);
       if (s.claim && (s.claim.status === 'NOT_FOUND' || s.claim.status === 'DUPLICATE') && showIssueOnce) { showIssueOnce = false; return renderIssue(s); }

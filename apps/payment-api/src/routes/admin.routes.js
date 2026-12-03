@@ -4,6 +4,7 @@ import { PaymentStatus, PaymentMethod, SellingMode, AuditActorType, isValidVpa, 
 import { PaymentVerificationPipeline } from '@youpi/core';
 import { globalTunnelManager } from '../services/tunnel-manager.js';
 import { formatQrDataUrl } from '../services/whatsapp-berry.service.js';
+import { getInfravanWalletStatus, setWithoutWalletMode, getWalletChargeHistory } from '../services/infravan-wallet.service.js';
 
 function resolveSellingModeAndMethods(body, currentBranding = {}) {
   const inputBranding = body.branding || {};
@@ -2434,6 +2435,25 @@ export function registerAdminRoutes(server, ctx) {
         createdAt: r.created_at
       }))
     });
+  });
+
+  // 8. GET /api/v1/admin/infravan-wallet (Live wallet balance + 1.9% charge history)
+  server.get('/api/v1/admin/infravan-wallet', async (req, res) => {
+    const merchantId = req.query.merchantId || '00000000-0000-0000-0000-000000000001';
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const wallet = await getInfravanWalletStatus(ctx.db, merchantId, { forceRefresh });
+    const charges = getWalletChargeHistory(ctx.db, merchantId, 100);
+    HttpServer.json(res, 200, { wallet, charges });
+  });
+
+  // 9. POST /api/v1/admin/infravan-wallet/mode (Toggle Without Wallet Mode / Free Calls)
+  server.post('/api/v1/admin/infravan-wallet/mode', async (req, res) => {
+    const body = await HttpServer.parseBody(req).catch(() => ({}));
+    const merchantId = body.merchantId || '00000000-0000-0000-0000-000000000001';
+    const enabled = Boolean(body.withoutWalletMode);
+    const updatedMode = setWithoutWalletMode(ctx.db, merchantId, enabled);
+    const wallet = await getInfravanWalletStatus(ctx.db, merchantId, { forceRefresh: true });
+    HttpServer.json(res, 200, { withoutWalletMode: updatedMode, wallet });
   });
 }
 
