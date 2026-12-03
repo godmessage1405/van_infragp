@@ -808,17 +808,42 @@
       var c = cleanUtr(this.value); if (c !== this.value) this.value = c;
       $('utrErr').textContent = '';
     });
+    function applyPastedUtr(text) {
+      var c = cleanUtr(text);
+      $('utrInput').value = c;
+      if (c.length !== 12) $('utrErr').textContent = 'Clipboard does not contain a 12-digit UTR.';
+      else $('utrErr').textContent = '';
+    }
+
     $('pasteBtn').addEventListener('click', function () {
+      // 1. Try Flutter native clipboard bridge if available
+      try {
+        if (window.FlutterPayment && typeof window.FlutterPayment.readClipboard === 'function') {
+          var res = window.FlutterPayment.readClipboard();
+          if (res && typeof res.then === 'function') { res.then(applyPastedUtr, fallbackPaste); return; }
+          if (typeof res === 'string') { applyPastedUtr(res); return; }
+        }
+        if (window.flutter_inappwebview && typeof window.flutter_inappwebview.callHandler === 'function') {
+          window.flutter_inappwebview.callHandler('readClipboard').then(applyPastedUtr, fallbackPaste);
+          return;
+        }
+      } catch (e) { }
+
       if (navigator.clipboard && navigator.clipboard.readText) {
-        navigator.clipboard.readText().then(function (t) {
-          var c = cleanUtr(t);
-          $('utrInput').value = c;
-          if (c.length !== 12) $('utrErr').textContent = 'Clipboard does not contain a 12-digit UTR.';
-        }, function () {
-          $('utrInput').focus(); toast('Long-press the box and tap Paste');
-        });
+        navigator.clipboard.readText().then(applyPastedUtr, fallbackPaste);
       } else {
-        $('utrInput').focus(); toast('Long-press the box and tap Paste');
+        fallbackPaste();
+      }
+
+      function fallbackPaste() {
+        $('utrInput').focus();
+        try {
+          if (document.execCommand && document.execCommand('paste') && $('utrInput').value) {
+            applyPastedUtr($('utrInput').value);
+            return;
+          }
+        } catch (e) { }
+        toast('Long-press the box and tap Paste');
       }
     });
 
