@@ -555,7 +555,9 @@ export function registerCheckoutRoutes(server, ctx) {
     }
 
     const upiServerIndicator = await checkUpiServerHealth(ctx, enabledMethods, sellingMode, session.merchantId);
-    const walletStatus = await getInfravanWalletStatus(ctx.db, session.merchantId);
+    const walletStatus = await getInfravanWalletStatus(ctx.db, session.merchantId, {
+      requiredAmountPaise: Number(session.amountPaise)
+    });
 
     HttpServer.json(res, 200, {
       paymentId: session.id,

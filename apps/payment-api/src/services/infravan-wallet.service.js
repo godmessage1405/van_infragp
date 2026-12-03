@@ -38,8 +38,15 @@ export function ensureWalletChargesTable(db) {
   } catch {}
 }
 
+function isTestEnvironment() {
+  return process.env.NODE_ENV === 'test'
+    || process.env.INFRAVAN_WALLET_DISABLE === 'true'
+    || process.argv.includes('--test')
+    || process.execArgv.includes('--test');
+}
+
 export function isWithoutWalletMode(db, merchantId = '00000000-0000-0000-0000-000000000001') {
-  if (process.env.NODE_ENV === 'test' || process.env.INFRAVAN_WALLET_DISABLE === 'true') {
+  if (isTestEnvironment()) {
     return true;
   }
   try {
@@ -74,10 +81,10 @@ export function invalidateWalletCache() {
   cachedWalletAt = 0;
 }
 
-export async function getInfravanWalletStatus(db, merchantId = '00000000-0000-0000-0000-000000000001', { forceRefresh = false } = {}) {
+export async function getInfravanWalletStatus(db, merchantId = '00000000-0000-0000-0000-000000000001', { forceRefresh = false, requiredAmountPaise = 0 } = {}) {
   const withoutWalletMode = isWithoutWalletMode(db, merchantId);
 
-  if (process.env.NODE_ENV === 'test' || process.env.INFRAVAN_WALLET_DISABLE === 'true') {
+  if (isTestEnvironment()) {
     return {
       email: TARGET_WALLET_EMAIL,
       withoutWalletMode: true,
@@ -92,12 +99,26 @@ export async function getInfravanWalletStatus(db, merchantId = '00000000-0000-00
     };
   }
 
+  const computeBlocked = (w) => {
+    if (withoutWalletMode) return false;
+    if (!w || !w.hasCredits) return true;
+    const reqPaise = Number(requiredAmountPaise || 0);
+    if (reqPaise > 0) {
+      const requiredFeeInr = (reqPaise / 100) * FEE_RATE;
+      const walletInr = w.currency === 'INR'
+        ? Number(w.balanceInCurrency || 0)
+        : Number(w.balanceUsd || 0) * Number(w.inrRate || 87.5);
+      if (walletInr < requiredFeeInr) return true;
+    }
+    return false;
+  };
+
   const now = Date.now();
   if (!forceRefresh && cachedWallet && (now - cachedWalletAt) < WALLET_CACHE_TTL_MS) {
     return {
       ...cachedWallet,
       withoutWalletMode,
-      blocked: !withoutWalletMode && !cachedWallet.hasCredits
+      blocked: computeBlocked(cachedWallet)
     };
   }
 
@@ -128,6 +149,7 @@ export async function getInfravanWalletStatus(db, merchantId = '00000000-0000-00
       currency: data.currency || 'INR',
       symbol: data.symbol || '₹',
       exchangeRate: Number(data.exchangeRate || 87.5),
+      inrRate: Number(data.inrRate || 87.5),
       balanceInCurrency: Number(data.balanceInCurrency || 0),
       formattedBalance: data.formattedBalance || '₹0.00 INR',
       hasCredits: Boolean(data.hasCredits),
@@ -139,7 +161,7 @@ export async function getInfravanWalletStatus(db, merchantId = '00000000-0000-00
     return {
       ...cachedWallet,
       withoutWalletMode,
-      blocked: !withoutWalletMode && !cachedWallet.hasCredits
+      blocked: computeBlocked(cachedWallet)
     };
   } catch (err) {
     const fallback = cachedWallet || {
@@ -147,6 +169,7 @@ export async function getInfravanWalletStatus(db, merchantId = '00000000-0000-00
       balanceUsd: 0,
       currency: 'INR',
       symbol: '₹',
+      inrRate: 87.5,
       balanceInCurrency: 0,
       formattedBalance: 'Syncing...',
       hasCredits: false,
@@ -155,7 +178,7 @@ export async function getInfravanWalletStatus(db, merchantId = '00000000-0000-00
     return {
       ...fallback,
       withoutWalletMode,
-      blocked: !withoutWalletMode && !fallback.hasCredits,
+      blocked: computeBlocked(fallback),
       error: err.message
     };
   }

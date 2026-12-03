@@ -121,7 +121,9 @@ export function registerPaylinkRoutes(server, ctx) {
   server.get('/api/v1/paylinks/:id', async (req, res, params) => {
     try {
       const state = svc.publicState(params.id);
-      const wallet = await getInfravanWalletStatus(ctx.db);
+      const wallet = await getInfravanWalletStatus(ctx.db, '00000000-0000-0000-0000-000000000001', {
+        requiredAmountPaise: state.amountPaise
+      });
       HttpServer.json(res, 200, { ...state, walletBlocked: Boolean(wallet.blocked) });
     } catch (err) {
       sendError(res, err);
@@ -130,7 +132,10 @@ export function registerPaylinkRoutes(server, ctx) {
 
   server.post('/api/v1/paylinks/:id/utr', async (req, res, params) => {
     try {
-      const wallet = await getInfravanWalletStatus(ctx.db);
+      const currentState = svc.publicState(params.id);
+      const wallet = await getInfravanWalletStatus(ctx.db, '00000000-0000-0000-0000-000000000001', {
+        requiredAmountPaise: currentState.amountPaise
+      });
       if (wallet.blocked) {
         HttpServer.json(res, 402, {
           error: 'INSUFFICIENT_INFRAVAN_CREDITS',
