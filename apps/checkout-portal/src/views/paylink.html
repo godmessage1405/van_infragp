@@ -426,8 +426,7 @@
           <img id="qrImg" alt="UPI QR code">
           <p class="hint">Scan this QR with any UPI app</p>
         </div>
-        <a id="qrAppBtn" class="btn btn-ghost mt" href="#">Pay with UPI app on this phone</a>
-        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; width:100%; margin-top:8px;">
+        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; width:100%; margin-top:10px;">
           <button type="button" class="btn btn-ghost btn-sm" style="width:100%; min-width:0; padding:0 6px; height:42px; font-size:13px;" data-app-id="phonepe" data-app-scheme="phonepe://pay" data-app-name="PhonePe"><img src="/icons/phonepe.png" alt="" style="width:18px; height:18px; border-radius:4px; flex-shrink:0;"> PhonePe</button>
           <button type="button" class="btn btn-ghost btn-sm" style="width:100%; min-width:0; padding:0 6px; height:42px; font-size:13px;" data-app-id="gpay" data-app-scheme="tez://upi/pay" data-app-name="GPay"><img src="/icons/gpay.png" alt="" style="width:18px; height:18px; border-radius:4px; flex-shrink:0;"> GPay</button>
           <button type="button" class="btn btn-ghost btn-sm" style="width:100%; min-width:0; padding:0 6px; height:42px; font-size:13px;" data-app-id="paytm" data-app-scheme="paytmmp://pay" data-app-name="Paytm"><img src="/icons/paytm.png" alt="" style="width:18px; height:18px; border-radius:4px; flex-shrink:0;"> Paytm</button>
@@ -443,14 +442,13 @@
           <p class="vpa" id="copyVpa"></p>
           <p class="sub" id="copyPayee"></p>
         </div>
-        <button id="copyPayBtn" class="btn btn-primary mt" type="button">&#128203; Copy &amp; Pay</button>
-        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; width:100%; margin-top:8px;">
+        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; width:100%; margin-top:10px;">
           <button type="button" class="btn btn-ghost btn-sm" style="width:100%; min-width:0; padding:0 6px; height:42px; font-size:13px;" data-app-id="phonepe" data-app-scheme="phonepe://pay" data-app-name="PhonePe"><img src="/icons/phonepe.png" alt="" style="width:18px; height:18px; border-radius:4px; flex-shrink:0;"> PhonePe</button>
           <button type="button" class="btn btn-ghost btn-sm" style="width:100%; min-width:0; padding:0 6px; height:42px; font-size:13px;" data-app-id="gpay" data-app-scheme="tez://upi/pay" data-app-name="GPay"><img src="/icons/gpay.png" alt="" style="width:18px; height:18px; border-radius:4px; flex-shrink:0;"> GPay</button>
           <button type="button" class="btn btn-ghost btn-sm" style="width:100%; min-width:0; padding:0 6px; height:42px; font-size:13px;" data-app-id="paytm" data-app-scheme="paytmmp://pay" data-app-name="Paytm"><img src="/icons/paytm.png" alt="" style="width:18px; height:18px; border-radius:4px; flex-shrink:0;"> Paytm</button>
         </div>
         <ol class="steps">
-          <li>Tap <b>Copy &amp; Pay</b> &mdash; the UPI ID is copied and your UPI app opens.</li>
+          <li>Tap <b>PhonePe</b>, <b>GPay</b>, or <b>Paytm</b> &mdash; the UPI ID is copied and your UPI app opens.</li>
           <li>Choose <b>Pay to UPI ID</b>, paste the UPI ID and enter <b id="stepAmount"></b>.</li>
           <li>After paying, copy the 12-digit <b>UTR / UPI Ref. No.</b> and come back here.</li>
         </ol>
@@ -642,7 +640,6 @@
       $('copyCard').classList.toggle('hidden', isQr);
       if (isQr) {
         $('qrImg').src = '/paylink/' + encodeURIComponent(s.id) + '/qr.svg';
-        $('qrAppBtn').href = 'upi://pay';
         $('qrVpa').textContent = s.vpa;
       } else {
         $('copyAmount').innerHTML = '';
@@ -739,23 +736,6 @@
     function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; procStart = 0; }
 
     // ---- interactions ----
-    $('copyPayBtn').addEventListener('click', function () {
-      markStarted();
-      copyText(state.vpa).then(function (ok) {
-        toast(ok ? 'UPI ID copied \u2014 opening UPI apps\u2026' : 'Opening UPI apps\u2026');
-        // Open plain upi://pay without pa/am parameters so UPI apps don't block the payment
-        setTimeout(function () { openUpi('upi://pay'); }, 350);
-      });
-    });
-    $('qrAppBtn').addEventListener('click', function (e) {
-      e.preventDefault();
-      markStarted();
-      copyText(state.vpa).then(function (ok) {
-        toast(ok ? 'UPI ID copied \u2014 opening UPI apps\u2026' : 'Opening UPI apps\u2026');
-        setTimeout(function () { openUpi('upi://pay'); }, 350);
-      });
-    });
-
     function openPaymentApp(appId, fallbackScheme) {
       if (window.FlutterPayment && typeof window.FlutterPayment.openApp === 'function') {
         window.FlutterPayment.openApp(appId);
