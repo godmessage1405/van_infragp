@@ -4105,6 +4105,35 @@
       }
     }
 
+    function normalizeUtcDate(iso) {
+      if (!iso) return null;
+      const s = String(iso).trim();
+      const normalized = (!s.includes('T') && !s.endsWith('Z') && !s.includes('+')) ? s.replace(' ', 'T') + 'Z' : s;
+      const d = new Date(normalized);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatIstDateTime(iso) {
+      const d = normalizeUtcDate(iso);
+      if (!d) return iso ? String(iso) : '—';
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+    }
+
+    function getIstDateKey(iso) {
+      const d = normalizeUtcDate(iso);
+      if (!d) return '';
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+    }
+
     let currentWithoutWalletMode = false;
 
     async function fetchInfravanWallet(forceRefresh = false) {
@@ -4152,7 +4181,7 @@
               const syncBadge = c.sync_status === 'SYNCED' ? 'badge-success' : (c.sync_status === 'FREE_MODE' ? 'badge-info' : 'badge-danger');
               return `
                 <tr>
-                  <td>${new Date(c.created_at + (c.created_at.endsWith('Z') ? '' : 'Z')).toLocaleString()}</td>
+                  <td>${formatIstDateTime(c.created_at)}</td>
                   <td><strong>#${c.order_id}</strong></td>
                   <td>${c.utr ? `<code>${c.utr}</code>` : '—'}</td>
                   <td><span class="badge ${c.payment_status === 'SUCCESS' ? 'badge-success' : 'badge-warning'}">${c.payment_status}</span></td>
@@ -4215,7 +4244,7 @@
             <td>${utrHtml}</td>
             <td><span class="badge ${badgeClass}">${p.status}</span></td>
             <td>${reasonText}</td>
-            <td>${new Date(p.createdAt).toLocaleTimeString()}</td>
+            <td>${formatIstDateTime(p.createdAt)}</td>
           </tr>
         `;
       }).join('');
@@ -4234,24 +4263,27 @@
         <td>Order #${q.orderId}</td>
         <td>₹${(Number(q.amountPaise) / 100).toFixed(2)}</td>
         <td><span class="badge badge-warning">QUEUED</span></td>
-        <td>${new Date(q.createdAt).toLocaleTimeString()}</td>
+        <td>${formatIstDateTime(q.createdAt)}</td>
       </tr>
     `).join('');
     }
 
     function updateKpis(payments, queue) {
-      let successVol = 0;
+      let todayVol = 0;
       let successCount = 0;
       let pendingCounter = 0;
       let singleVerify = 0;
       let dualVerify = 0;
+      const todayIst = getIstDateKey(new Date().toISOString());
 
       payments.forEach(p => {
         const isPaidOrPartial = p.status === 'SUCCESS' || p.status === 'PARTIAL' || p.status === 'PARTIALLY_PAID';
         if (isPaidOrPartial) {
           successCount++;
           const paidPaise = p.status === 'SUCCESS' ? Number(p.amountPaise) : Number(p.amountReceivedPaise || 0);
-          successVol += paidPaise;
+          if (getIstDateKey(p.completedAt || p.createdAt) === todayIst) {
+            todayVol += paidPaise;
+          }
           if (p.verificationLevel >= 2) dualVerify++;
           else singleVerify++;
         }
@@ -4267,7 +4299,7 @@
       const kSingle = document.getElementById('kpiSingleVerify');
       const kDual = document.getElementById('kpiDualVerify');
 
-      if (kVol) kVol.textContent = `₹${(successVol / 100).toFixed(2)}`;
+      if (kVol) kVol.textContent = `₹${(todayVol / 100).toFixed(2)}`;
       if (kSuccess) kSuccess.textContent = successCount;
       if (kQueue) kQueue.textContent = queue.length;
       if (kPending) kPending.textContent = pendingCounter;
@@ -4320,7 +4352,7 @@
             ${p.method === 'CASH_COUNTER' ? '💵 Cash at Till' : '💳 Card at POS'}
           </span>
         </td>
-        <td>${new Date(p.createdAt).toLocaleTimeString()}</td>
+        <td>${formatIstDateTime(p.createdAt)}</td>
         <td>
           <div style="display:flex; gap:0.4rem;">
             <button class="btn btn-success" style="padding:0.35rem 0.75rem; font-size:0.78rem;" onclick="confirmCounterPayment('${p.id}', '${p.method}')">✓ Approve</button>
@@ -4445,8 +4477,8 @@
             <td><span class="badge ${statusBadgeClass}">${p.status}</span></td>
             <td>${verifyBadge}</td>
             <td>${sourcesChips}</td>
-            <td>${new Date(p.createdAt).toLocaleTimeString()}</td>
-            <td>${p.completedAt ? new Date(p.completedAt).toLocaleTimeString() : '-'}</td>
+            <td>${formatIstDateTime(p.createdAt)}</td>
+            <td>${p.completedAt ? formatIstDateTime(p.completedAt) : '-'}</td>
           </tr>
         `;
         }).join('');
