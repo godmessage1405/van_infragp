@@ -221,8 +221,20 @@ export function registerAdminRoutes(server, ctx) {
   // GET /api/v1/admin/payments
   server.get('/api/v1/admin/payments', async (req, res) => {
     const merchantId = req.query.merchantId || '00000000-0000-0000-0000-000000000001';
-    const limit = parseInt(req.query.limit || '50', 10);
-    const payments = ctx.sessionRepo.findByMerchantId(merchantId, limit);
+    const filterDate = (req.query.date || '').trim();
+    const limit = parseInt(req.query.limit || (filterDate ? '500' : '50'), 10);
+    let payments = ctx.sessionRepo.findByMerchantId(merchantId, limit);
+
+    if (filterDate && /^\d{4}-\d{2}-\d{2}$/.test(filterDate)) {
+      const toIstDate = (val) => {
+        if (!val) return '';
+        const s = String(val).trim();
+        const norm = (!s.includes('T') && !s.endsWith('Z') && !s.includes('+')) ? s.replace(' ', 'T') + 'Z' : s;
+        const d = new Date(norm);
+        return isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+      };
+      payments = payments.filter(p => toIstDate(p.createdAt) === filterDate || (p.completedAt && toIstDate(p.completedAt) === filterDate));
+    }
 
     // Fetch latest UTR claim per session so live paylink UTRs appear immediately during verification
     const claimsBySession = new Map();

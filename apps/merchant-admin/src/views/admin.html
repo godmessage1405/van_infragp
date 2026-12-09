@@ -1294,7 +1294,13 @@
               <div class="card-subtext">Comprehensive transaction audit history with automated bank observer attribution
                 &amp; verification tiers.</div>
             </div>
-            <button class="btn btn-secondary" onclick="fetchPaymentsLedger()">Refresh</button>
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              <input type="date" id="ledgerDateFilter" onchange="fetchPaymentsLedger()"
+                style="padding:0.4rem 0.65rem; border-radius:0.5rem; border:1px solid var(--border); background:var(--bg-surface); color:var(--text); font-size:0.82rem;" />
+              <button type="button" class="btn btn-secondary" onclick="setLedgerDateToday()">Today</button>
+              <button type="button" class="btn btn-secondary" onclick="clearLedgerDateFilter()">All Dates</button>
+              <button type="button" class="btn btn-secondary" onclick="fetchPaymentsLedger()">Refresh</button>
+            </div>
           </div>
           <div style="overflow-x:auto;">
             <table>
@@ -4439,14 +4445,34 @@
     }
 
     // --- TRANSACTIONS LEDGER ---
+    function setLedgerDateToday() {
+      const inp = document.getElementById('ledgerDateFilter');
+      if (inp) inp.value = getIstDateKey(new Date().toISOString());
+      fetchPaymentsLedger();
+    }
+
+    function clearLedgerDateFilter() {
+      const inp = document.getElementById('ledgerDateFilter');
+      if (inp) inp.value = '';
+      fetchPaymentsLedger();
+    }
+
     async function fetchPaymentsLedger() {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/admin/payments`);
+        const dateVal = document.getElementById('ledgerDateFilter')?.value || '';
+        const qs = dateVal ? `?date=${encodeURIComponent(dateVal)}` : '';
+        const res = await fetch(`${API_BASE}/api/v1/admin/payments${qs}`);
         const data = await res.json();
         const tbody = document.getElementById('paymentsLedgerTbody');
         if (!tbody) return;
 
-        tbody.innerHTML = (data.payments || []).map(p => {
+        const list = data.payments || [];
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:1.5rem; color:var(--text-muted);">${dateVal ? `No transactions found for ${dateVal} (IST).` : 'No transactions found.'}</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = list.map(p => {
           let verifyBadge = '<span style="color:var(--text-muted); font-size:0.75rem;">-</span>';
           if (p.status === 'SUCCESS' || p.status === 'PARTIAL' || p.status === 'PARTIALLY_PAID') {
             const tag = p.verificationTag || (p.verificationLevel >= 2 ? 'Dual Verification' : 'Single Verification');
