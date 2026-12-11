@@ -222,6 +222,19 @@ export function registerAdminRoutes(server, ctx) {
   server.get('/api/v1/admin/payments', async (req, res) => {
     const merchantId = req.query.merchantId || '00000000-0000-0000-0000-000000000001';
     const filterDate = (req.query.date || '').trim();
+
+    // Auto-mark stale AWAITING_UTR sessions (> 15 minutes without UTR) as FAILED
+    try {
+      ctx.db.execute(`
+        UPDATE payment_sessions
+        SET status = 'FAILED', updated_at = datetime('now')
+        WHERE merchant_id = ?
+          AND method = 'UPI_UTR'
+          AND status = 'AWAITING_UTR'
+          AND datetime(created_at) <= datetime('now', '-15 minutes')
+      `, [merchantId]);
+    } catch {}
+
     const limit = parseInt(req.query.limit || (filterDate ? '500' : '50'), 10);
     let payments = ctx.sessionRepo.findByMerchantId(merchantId, limit);
 
@@ -259,6 +272,11 @@ export function registerAdminRoutes(server, ctx) {
         const receivedPaise = p.status === 'SUCCESS'
           ? p.amountPaise.toString()
           : String(p.metadata?.paylinkResult?.amountReceivedPaise ?? latestClaim?.matched_amount_paise ?? p.metadata?.amountPaidPaise ?? 0);
+        const utrVal = p.utr || latestClaim?.utr || p.metadata?.attributedUtr || p.metadata?.submittedUtr || null;
+        const createdMs = p.createdAt ? new Date(p.createdAt).getTime() : Date.now();
+        const isStaleAwaiting = p.status === 'AWAITING_UTR' && (Date.now() - createdMs) > 15 * 60 * 1000;
+        const effectiveStatus = isStaleAwaiting ? 'FAILED' : p.status;
+        const effectiveReason = latestClaim?.reason || (isStaleAwaiting ? (utrVal ? 'UTR verification timed out (15m)' : 'No UTR submitted within 15m') : null);
         return {
           id: p.id,
           orderId: p.orderId,
@@ -266,10 +284,10 @@ export function registerAdminRoutes(server, ctx) {
           amountReceivedPaise: receivedPaise,
           currency: p.currency,
           method: p.method,
-          status: p.status,
-          utr: p.utr || latestClaim?.utr || p.metadata?.attributedUtr || p.metadata?.submittedUtr || null,
-          claimStatus: latestClaim?.status || null,
-          claimReason: latestClaim?.reason || null,
+          status: effectiveStatus,
+          utr: utrVal,
+          claimStatus: latestClaim?.status || (isStaleAwaiting ? 'EXPIRED' : null),
+          claimReason: effectiveReason,
           isPaylink: Boolean(p.metadata?.paylink),
           expiresAt: p.metadata?.paylink?.expiresAt || p.expiresAt || null,
           verificationLevel: p.verificationLevel || 0,
